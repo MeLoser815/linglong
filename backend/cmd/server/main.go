@@ -22,8 +22,8 @@ import (
 )
 
 // @title 商户分佣系统 API
-// @version 0.2
-// @description 商户分佣模式网站（入驻申请 / 代理模式 / 等级模式 / 订单）
+// @version 0.3
+// @description 商户分佣模式网站（入驻申请 / 代理模式 / 等级模式 / 订单 / 个人管理）
 // @host localhost:8080
 // @BasePath /api
 func main() {
@@ -65,6 +65,10 @@ func main() {
 	appH := &handlers.ApplicationHandler{DB: db}
 	orderH := &handlers.OrderHandler{DB: db, Asynq: asynqClient}
 	ruleH := &handlers.RuleHandler{DB: db}
+	profileH := &handlers.ProfileHandler{DB: db}
+	agentManageH := &handlers.AgentManageHandler{DB: db}
+	agentMigrateH := &handlers.AgentMigrateHandler{DB: db}
+	oplogH := &handlers.OperationLogHandler{DB: db}
 
 	api := r.Group("/api")
 	{
@@ -78,7 +82,9 @@ func main() {
 		authz := api.Group("")
 		authz.Use(middleware.JWT(cfg.JWT.Secret))
 		{
-			authz.GET("/auth/me", authH.Me)
+			authz.GET("/auth/me", profileH.Me)
+			authz.PUT("/profile", profileH.Update)
+			authz.PUT("/profile/password", profileH.ChangePassword)
 			authz.GET("/dashboard/stats", dashH.Stats)
 			authz.GET("/merchants", crudH.Merchants)
 			authz.GET("/agents", crudH.Agents)
@@ -105,6 +111,21 @@ func main() {
 				admin.POST("/orders/:id/pay", orderH.Pay)
 
 				admin.PUT("/rules/:id", ruleH.Update)
+
+				// 代理管理
+				admin.GET("/agents/manage", agentManageH.List)
+				admin.GET("/agents/options", agentManageH.Options)
+				admin.POST("/agents", agentManageH.Create)
+				admin.PUT("/agents/:id", agentManageH.Update)
+				admin.POST("/agents/:id/status", agentManageH.SetStatus)
+
+				// 上级迁移
+				admin.POST("/agent-migrations/preview", agentMigrateH.Preview)
+				admin.POST("/agent-migrations", agentMigrateH.Execute)
+				admin.GET("/agent-migrations", agentMigrateH.History)
+
+				// 操作日志
+				admin.GET("/operation-logs", oplogH.List)
 			}
 		}
 	}

@@ -10,6 +10,11 @@ import {
   Receipt,
   Settings2,
   LogOut,
+  UserRound,
+  Users,
+  ScrollText,
+  ArrowRightLeft,
+  ChevronDown,
 } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 import { cn } from '@/lib/utils'
@@ -24,6 +29,10 @@ const prefetch = [
   () => import('@/views/CommissionsView.vue'),
   () => import('@/views/SettlementsView.vue'),
   () => import('@/views/RulesView.vue'),
+  () => import('@/views/ProfileView.vue'),
+  () => import('@/views/AgentManageView.vue'),
+  () => import('@/views/OperationLogsView.vue'),
+  () => import('@/views/AgentMigrateView.vue'),
   () => import('@/components/charts/TrendChart.vue'),
   () => import('@/components/charts/ShareChart.vue'),
 ]
@@ -35,6 +44,9 @@ const navRef = ref<HTMLElement | null>(null)
 const indicator = ref({ top: 0, height: 0, opacity: 0 })
 const indicatorReady = ref(false)
 
+const personalPaths = ['/profile', '/agent-manage', '/operation-logs', '/agent-migrate']
+const personalOpen = ref(personalPaths.includes(route.path))
+
 const nav = [
   { to: '/', label: '数据总览', icon: LayoutDashboard },
   { to: '/merchants', label: '商户管理', icon: Store },
@@ -45,12 +57,26 @@ const nav = [
   { to: '/rules', label: '分佣规则', icon: Settings2 },
 ]
 
+const personalChildren = [
+  { to: '/profile', label: '个人中心', icon: UserRound },
+  { to: '/agent-manage', label: '代理管理', icon: Users },
+  { to: '/operation-logs', label: '操作日志', icon: ScrollText },
+  { to: '/agent-migrate', label: '上级迁移', icon: ArrowRightLeft },
+]
+
+const personalActive = computed(() => personalPaths.includes(route.path))
+
 function logout() {
   auth.logout()
   router.push('/login')
 }
 
 const title = computed(() => (route.meta.title as string) || '商户分佣')
+
+function togglePersonal() {
+  personalOpen.value = !personalOpen.value
+  nextTick(() => moveIndicator())
+}
 
 function moveIndicator() {
   nextTick(() => {
@@ -85,13 +111,24 @@ function moveIndicator() {
 }
 
 onMounted(() => {
+  if (personalActive.value) personalOpen.value = true
   moveIndicator()
   prefetch.forEach((load) => {
     void load()
   })
   prefetchLists()
 })
-watch(() => route.path, moveIndicator)
+watch(
+  () => route.path,
+  () => {
+    if (personalPaths.includes(route.path)) personalOpen.value = true
+    moveIndicator()
+  },
+)
+watch(personalOpen, () => {
+  // 展开收起后重算指示条，避免错位
+  setTimeout(moveIndicator, 220)
+})
 </script>
 
 <template>
@@ -105,7 +142,7 @@ watch(() => route.path, moveIndicator)
         </div>
       </div>
 
-      <nav ref="navRef" class="relative flex flex-1 flex-col gap-0.5 px-1">
+      <nav ref="navRef" class="relative flex flex-1 flex-col gap-0.5 overflow-y-auto px-1">
         <div
           class="nav-indicator pointer-events-none absolute left-0 right-0 will-change-transform"
           :style="{
@@ -134,6 +171,60 @@ watch(() => route.path, moveIndicator)
           />
           <span>{{ item.label }}</span>
         </RouterLink>
+
+        <div class="relative z-[1] mt-0.5">
+          <button
+            type="button"
+            :class="cn(
+              'group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] tracking-[0.08em] text-muted',
+              'transition-[transform,color] duration-200 ease-out hover:translate-x-0.5 hover:text-foreground',
+              personalActive && 'text-foreground font-medium',
+            )"
+            @click="togglePersonal"
+          >
+            <Users
+              class="h-4.5 w-4.5 transition-transform duration-300 group-hover:scale-110"
+              :class="personalActive ? 'text-primary' : ''"
+              :stroke-width="1.6"
+            />
+            <span class="flex-1 text-left">个人管理</span>
+            <ChevronDown
+              class="h-4 w-4 transition-transform duration-300"
+              :class="personalOpen ? 'rotate-180 text-primary' : ''"
+              :stroke-width="1.6"
+            />
+          </button>
+
+          <div
+            class="grid transition-[grid-template-rows,opacity] duration-300 ease-out"
+            :class="personalOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+          >
+            <div class="overflow-hidden">
+              <div class="ml-2 mt-0.5 space-y-0.5 border-l border-[rgba(74,120,124,0.12)] pl-2">
+                <RouterLink
+                  v-for="item in personalChildren"
+                  :key="item.to"
+                  :to="item.to"
+                  :data-active="route.path === item.to"
+                  :class="cn(
+                    'group relative z-[1] flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] tracking-[0.08em] text-muted',
+                    'transition-[transform,color] duration-200 ease-out',
+                    'hover:translate-x-0.5 hover:text-foreground',
+                    route.path === item.to && 'text-foreground font-medium',
+                  )"
+                >
+                  <component
+                    :is="item.icon"
+                    class="h-4 w-4 transition-transform duration-300 group-hover:scale-110"
+                    :class="route.path === item.to ? 'text-primary' : ''"
+                    :stroke-width="1.6"
+                  />
+                  <span>{{ item.label }}</span>
+                </RouterLink>
+              </div>
+            </div>
+          </div>
+        </div>
       </nav>
 
       <div class="mt-3 rounded-2xl border border-[rgba(74,120,124,0.10)] bg-[rgba(238,244,243,0.55)] p-3.5">
@@ -160,7 +251,6 @@ watch(() => route.path, moveIndicator)
         </div>
       </header>
       <div class="relative flex-1 px-8 py-7">
-        <!-- 不用 Vue Transition / out-in：避免旧页离场与新页叠影或空白 -->
         <RouterView v-slot="{ Component }">
           <component :is="Component" :key="route.fullPath" class="page-enter-active relative z-[1]" />
         </RouterView>

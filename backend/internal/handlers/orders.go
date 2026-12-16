@@ -194,7 +194,9 @@ func (h *OrderHandler) Create(c *gin.Context) {
 		Fail(c, http.StatusInternalServerError, "创建订单失败（订单号可能重复）")
 		return
 	}
+	WriteOpLog(h.DB, c, "order", "create", order.OrderNo, "创建订单")
 	if order.Status == "paid" {
+		WriteOpLog(h.DB, c, "order", "pay", order.OrderNo, "创建并支付订单")
 		h.triggerCalc(order.ID)
 	}
 	OK(c, order)
@@ -226,6 +228,7 @@ func (h *OrderHandler) Pay(c *gin.Context) {
 		Fail(c, http.StatusBadRequest, err.Error())
 		return
 	}
+	WriteOpLog(h.DB, c, "order", "pay", order.OrderNo, "订单支付")
 	h.triggerCalc(order.ID)
 	var ledgers []models.CommissionLedger
 	h.DB.Where("order_id = ?", order.ID).Find(&ledgers)

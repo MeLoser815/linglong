@@ -149,3 +149,31 @@ type MerchantApplication struct {
 	ReferrerName     string     `gorm:"-" json:"referrer_name,omitempty"`
 	ReviewerName     string     `gorm:"-" json:"reviewer_name,omitempty"`
 }
+
+// OperationLog 操作日志
+type OperationLog struct {
+	ID           uint64    `gorm:"primaryKey" json:"id"`
+	OperatorID   uint64    `json:"operator_id"`
+	OperatorName string    `gorm:"size:64" json:"operator_name"`
+	Module       string    `gorm:"size:64" json:"module"`
+	Action       string    `gorm:"size:64" json:"action"`
+	Target       string    `gorm:"size:128" json:"target"`
+	Detail       string    `gorm:"size:512" json:"detail"`
+	IP           string    `gorm:"size:64" json:"ip"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// AgentMigration 上级迁移历史
+type AgentMigration struct {
+	ID                  uint64    `gorm:"primaryKey" json:"id"`
+	AgentID             uint64    `json:"agent_id"`
+	AgentName           string    `gorm:"size:128" json:"agent_name"`
+	OldParentID         *uint64   `json:"old_parent_id"`
+	OldParentName       string    `gorm:"size:128" json:"old_parent_name"`
+	NewParentID         *uint64   `json:"new_parent_id"`
+	NewParentName       string    `gorm:"size:128" json:"new_parent_name"`
+	OperatorID          uint64    `json:"operator_id"`
+	OperatorName        string    `gorm:"size:64" json:"operator_name"`
+	AffectedDescendants int       `json:"affected_descendants"`
+	CreatedAt           time.Time `json:"created_at"`
+}

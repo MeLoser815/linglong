@@ -296,6 +296,27 @@ func ensureExtras(db *gorm.DB) error {
 		}
 	}
 
+
+	var logCount int64
+	db.Model(&models.OperationLog{}).Count(&logCount)
+	if logCount == 0 {
+		now := time.Now()
+		logs := []models.OperationLog{
+			{OperatorID: 1, OperatorName: "平台管理员", Module: "auth", Action: "login", Target: "admin", Detail: "登录成功", IP: "127.0.0.1", CreatedAt: now.Add(-48 * time.Hour)},
+			{OperatorID: 1, OperatorName: "平台管理员", Module: "application", Action: "approve", Target: "拾光书店", Detail: "入驻申请通过", IP: "127.0.0.1", CreatedAt: now.Add(-36 * time.Hour)},
+			{OperatorID: 1, OperatorName: "平台管理员", Module: "application", Action: "reject", Target: "违规烧烤摊", Detail: "入驻申请拒绝: 资质不全", IP: "127.0.0.1", CreatedAt: now.Add(-30 * time.Hour)},
+			{OperatorID: 1, OperatorName: "平台管理员", Module: "rules", Action: "update", Target: "一级代理佣金", Detail: "更新分佣规则", IP: "127.0.0.1", CreatedAt: now.Add(-24 * time.Hour)},
+			{OperatorID: 1, OperatorName: "平台管理员", Module: "agent", Action: "create", Target: "华北总代·白羽", Detail: "种子演示代理创建记录", IP: "127.0.0.1", CreatedAt: now.Add(-20 * time.Hour)},
+			{OperatorID: 1, OperatorName: "平台管理员", Module: "order", Action: "pay", Target: "DEMOLEVEL001", Detail: "订单支付", IP: "127.0.0.1", CreatedAt: now.Add(-12 * time.Hour)},
+			{OperatorID: 1, OperatorName: "平台管理员", Module: "profile", Action: "update", Target: "admin", Detail: "显示名演示调整（已还原）", IP: "127.0.0.1", CreatedAt: now.Add(-6 * time.Hour)},
+			{OperatorID: 1, OperatorName: "平台管理员", Module: "agent_migrate", Action: "migrate", Target: "演示迁移记录", Detail: "种子演示占位日志", IP: "127.0.0.1", CreatedAt: now.Add(-2 * time.Hour)},
+		}
+		if err := db.Create(&logs).Error; err != nil {
+			return err
+		}
+		log.Println("seed extras: operation logs")
+	}
+
 	return nil
 }
 

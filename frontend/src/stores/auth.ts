@@ -7,6 +7,8 @@ export type UserInfo = {
   username: string
   display_name: string
   role: string
+  status?: number
+  created_at?: string
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -17,13 +19,24 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => !!token.value)
 
+  function persistUser(u: UserInfo) {
+    user.value = u
+    localStorage.setItem('user', JSON.stringify(u))
+  }
+
   async function login(username: string, password: string) {
     const { data } = await api.post('/auth/login', { username, password })
     if (data.code !== 0) throw new Error(data.message || '登录失败')
     token.value = data.data.token
-    user.value = data.data.user
+    persistUser(data.data.user)
     localStorage.setItem('token', token.value)
-    localStorage.setItem('user', JSON.stringify(user.value))
+  }
+
+  async function fetchMe() {
+    const { data } = await api.get('/auth/me')
+    if (data.code !== 0) throw new Error(data.message || '获取用户失败')
+    persistUser(data.data)
+    return data.data as UserInfo
   }
 
   function logout() {
@@ -33,5 +46,5 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('user')
   }
 
-  return { token, user, isLoggedIn, login, logout }
+  return { token, user, isLoggedIn, login, logout, fetchMe, persistUser }
 })

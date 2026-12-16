@@ -95,5 +95,6 @@ func (h *RuleHandler) Update(c *gin.Context) {
 		Fail(c, http.StatusInternalServerError, "保存失败")
 		return
 	}
+	WriteOpLog(h.DB, c, "rules", "update", rule.Name, "更新分佣规则")
 	OK(c, rule)
 }
