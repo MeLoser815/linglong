@@ -22,8 +22,8 @@ import (
 )
 
 // @title 商户分佣系统 API
-// @version 0.1
-// @description 商户分佣模式网站初版（演示数据）
+// @version 0.2
+// @description 商户分佣模式网站（入驻申请 / 代理模式 / 等级模式 / 订单）
 // @host localhost:8080
 // @BasePath /api
 func main() {
@@ -62,12 +62,18 @@ func main() {
 	authH := &handlers.AuthHandler{DB: db, JWTSecret: cfg.JWT.Secret, ExpireHours: cfg.JWT.ExpireHours}
 	dashH := &handlers.DashboardHandler{DB: db}
 	crudH := &handlers.CRUDHandler{DB: db}
+	appH := &handlers.ApplicationHandler{DB: db}
+	orderH := &handlers.OrderHandler{DB: db, Asynq: asynqClient}
+	ruleH := &handlers.RuleHandler{DB: db}
 
 	api := r.Group("/api")
 	{
 		api.POST("/auth/login", authH.Login)
 		api.GET("/health", func(c *gin.Context) { handlers.OK(c, gin.H{"status": "ok", "demo": true}) })
 		api.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
+		// 商户入驻申请：提交公开
+		api.POST("/merchant-applications", appH.Submit)
 
 		authz := api.Group("")
 		authz.Use(middleware.JWT(cfg.JWT.Secret))
@@ -76,10 +82,30 @@ func main() {
 			authz.GET("/dashboard/stats", dashH.Stats)
 			authz.GET("/merchants", crudH.Merchants)
 			authz.GET("/agents", crudH.Agents)
-			authz.GET("/orders", crudH.Orders)
 			authz.GET("/commissions", crudH.Commissions)
 			authz.GET("/settlements", crudH.Settlements)
-			authz.GET("/rules", crudH.Rules)
+
+			// 规则（读）
+			authz.GET("/rules", ruleH.List)
+			authz.GET("/commission-modes", ruleH.Modes)
+
+			// 订单列表/详情（登录可读）
+			authz.GET("/orders", orderH.List)
+			authz.GET("/orders/:id", orderH.Detail)
+
+			admin := authz.Group("")
+			admin.Use(middleware.AdminOnly())
+			{
+				admin.GET("/merchant-applications", appH.List)
+				admin.GET("/merchant-applications/:id", appH.Detail)
+				admin.POST("/merchant-applications/:id/approve", appH.Approve)
+				admin.POST("/merchant-applications/:id/reject", appH.Reject)
+
+				admin.POST("/orders", orderH.Create)
+				admin.POST("/orders/:id/pay", orderH.Pay)
+
+				admin.PUT("/rules/:id", ruleH.Update)
+			}
 		}
 	}
 
@@ -90,7 +116,6 @@ func main() {
 }
 
 func runMigrate(dsn string) error {
-	// golang-migrate wants mysql://user:pass@tcp(host:port)/db
 	migDSN := "mysql://" + dsn
 	m, err := migrate.New("file://migrations", migDSN)
 	if err != nil {

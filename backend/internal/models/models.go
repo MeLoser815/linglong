@@ -6,6 +6,11 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const (
+	ModeAgent = "agent" // 代理模式：按上下级链路距离分佣
+	ModeLevel = "level" // 等级模式：按代理自身等级分佣
+)
+
 type User struct {
 	ID           uint64    `gorm:"primaryKey" json:"id"`
 	Username     string    `gorm:"size:64;uniqueIndex" json:"username"`
@@ -18,14 +23,16 @@ type User struct {
 }
 
 type Merchant struct {
-	ID           uint64    `gorm:"primaryKey" json:"id"`
-	UserID       *uint64   `json:"user_id"`
-	Name         string    `gorm:"size:128" json:"name"`
-	ContactName  string    `gorm:"size:64" json:"contact_name"`
-	ContactPhone string    `gorm:"size:32" json:"contact_phone"`
-	Status       int8      `gorm:"default:1" json:"status"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID               uint64    `gorm:"primaryKey" json:"id"`
+	UserID           *uint64   `json:"user_id"`
+	Name             string    `gorm:"size:128" json:"name"`
+	ContactName      string    `gorm:"size:64" json:"contact_name"`
+	ContactPhone     string    `gorm:"size:32" json:"contact_phone"`
+	CommissionMode   string    `gorm:"size:16;default:agent" json:"commission_mode"`
+	ReferrerAgentID  *uint64   `json:"referrer_agent_id"`
+	Status           int8      `gorm:"default:1" json:"status"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 type Agent struct {
@@ -33,7 +40,8 @@ type Agent struct {
 	UserID    *uint64   `json:"user_id"`
 	ParentID  *uint64   `json:"parent_id"`
 	Name      string    `gorm:"size:128" json:"name"`
-	Level     int       `gorm:"default:1" json:"level"`
+	Level     int       `gorm:"default:1" json:"level"`  // 树深度（展示用）
+	Grade     int       `gorm:"default:1" json:"grade"`  // 等级模式：1普通 2银牌 3金牌
 	Path      string    `gorm:"size:512" json:"path"`
 	Status    int8      `gorm:"default:1" json:"status"`
 	CreatedAt time.Time `json:"created_at"`
@@ -45,7 +53,8 @@ type Agent struct {
 type CommissionRule struct {
 	ID          uint64          `gorm:"primaryKey" json:"id"`
 	Name        string          `gorm:"size:128" json:"name"`
-	Level       int             `json:"level"`
+	Mode        string          `gorm:"size:16;default:agent" json:"mode"`
+	Level       int             `json:"level"` // agent=链路距离；level=代理等级
 	Rate        decimal.Decimal `gorm:"type:decimal(10,6)" json:"rate"`
 	Description string          `gorm:"size:255" json:"description"`
 	Status      int8            `gorm:"default:1" json:"status"`
@@ -54,17 +63,18 @@ type CommissionRule struct {
 }
 
 type Order struct {
-	ID         uint64          `gorm:"primaryKey" json:"id"`
-	OrderNo    string          `gorm:"size:64;uniqueIndex" json:"order_no"`
-	MerchantID uint64          `json:"merchant_id"`
-	AgentID    *uint64         `json:"agent_id"`
-	Amount     decimal.Decimal `gorm:"type:decimal(18,2)" json:"amount"`
-	Status     string          `gorm:"size:16" json:"status"`
-	PaidAt     *time.Time      `json:"paid_at"`
-	CreatedAt  time.Time       `json:"created_at"`
-	UpdatedAt  time.Time       `json:"updated_at"`
-	Merchant   *Merchant       `gorm:"-" json:"merchant,omitempty"`
-	Agent      *Agent          `gorm:"-" json:"agent,omitempty"`
+	ID             uint64          `gorm:"primaryKey" json:"id"`
+	OrderNo        string          `gorm:"size:64;uniqueIndex" json:"order_no"`
+	MerchantID     uint64          `json:"merchant_id"`
+	AgentID        *uint64         `json:"agent_id"`
+	CommissionMode string          `gorm:"size:16;default:agent" json:"commission_mode"`
+	Amount         decimal.Decimal `gorm:"type:decimal(18,2)" json:"amount"`
+	Status         string          `gorm:"size:16" json:"status"`
+	PaidAt         *time.Time      `json:"paid_at"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
+	Merchant       *Merchant       `gorm:"-" json:"merchant,omitempty"`
+	Agent          *Agent          `gorm:"-" json:"agent,omitempty"`
 }
 
 type CommissionLedger struct {
@@ -73,6 +83,7 @@ type CommissionLedger struct {
 	OrderNo          string          `gorm:"size:64" json:"order_no"`
 	AgentID          uint64          `json:"agent_id"`
 	MerchantID       uint64          `json:"merchant_id"`
+	Mode             string          `gorm:"size:16;default:agent" json:"mode"`
 	Level            int             `json:"level"`
 	Rate             decimal.Decimal `gorm:"type:decimal(10,6)" json:"rate"`
 	OrderAmount      decimal.Decimal `gorm:"type:decimal(18,2)" json:"order_amount"`
@@ -119,3 +130,22 @@ type Settlement struct {
 	AgentName    string          `gorm:"-" json:"agent_name"`
 }
 
+// MerchantApplication 商户入驻申请
+type MerchantApplication struct {
+	ID               uint64     `gorm:"primaryKey" json:"id"`
+	Name             string     `gorm:"size:128" json:"name"`
+	ContactName      string     `gorm:"size:64" json:"contact_name"`
+	ContactPhone     string     `gorm:"size:32" json:"contact_phone"`
+	ReferrerAgentID  *uint64    `json:"referrer_agent_id"`
+	CommissionMode   string     `gorm:"size:16;default:agent" json:"commission_mode"`
+	Status           string     `gorm:"size:16" json:"status"`
+	RejectReason     string     `gorm:"size:255" json:"reject_reason"`
+	ReviewerID       *uint64    `json:"reviewer_id"`
+	ReviewedAt       *time.Time `json:"reviewed_at"`
+	MerchantID       *uint64    `json:"merchant_id"`
+	Remark           string     `gorm:"size:255" json:"remark"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	ReferrerName     string     `gorm:"-" json:"referrer_name,omitempty"`
+	ReviewerName     string     `gorm:"-" json:"reviewer_name,omitempty"`
+}
