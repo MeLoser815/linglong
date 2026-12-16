@@ -1,0 +1,19 @@
+# dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+bin/
+backend/bin/
+*.log
+
+# local redesign backups, not part of the published source
+backup-*/
+
+# local env
+.env
+.env.*
+*.local
+
+# editor
+.idea/
+.DS_Store

@@ -1,0 +1,18 @@
+server:
+  addr: ":8080"
+  mode: debug
+
+mysql:
+  dsn: "commission:commission@tcp(127.0.0.1:3306)/commission?charset=utf8mb4&parseTime=True&loc=Local"
+
+redis:
+  addr: "127.0.0.1:6379"
+  password: ""
+  db: 0
+
+jwt:
+  secret: "commission-demo-secret-change-me"
+  expire_hours: 72
+
+seed:
+  enabled: true

@@ -1,0 +1,39 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/',
+      component: () => import('@/layouts/AppLayout.vue'),
+      children: [
+        { path: '', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '数据总览' } },
+        { path: 'merchants', name: 'merchants', component: () => import('@/views/MerchantsView.vue'), meta: { title: '商户管理' } },
+        { path: 'agents', name: 'agents', component: () => import('@/views/AgentsView.vue'), meta: { title: '代理关系' } },
+        { path: 'orders', name: 'orders', component: () => import('@/views/OrdersView.vue'), meta: { title: '订单列表' } },
+        { path: 'commissions', name: 'commissions', component: () => import('@/views/CommissionsView.vue'), meta: { title: '佣金流水' } },
+        { path: 'settlements', name: 'settlements', component: () => import('@/views/SettlementsView.vue'), meta: { title: '结算单' } },
+        { path: 'rules', name: 'rules', component: () => import('@/views/RulesView.vue'), meta: { title: '分佣规则' } },
+      ],
+    },
+  ],
+})
+
+router.beforeEach((to) => {
+  const auth = useAuthStore()
+  if (!to.meta.public && !auth.isLoggedIn) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if (to.path === '/login' && auth.isLoggedIn) {
+    return { path: '/' }
+  }
+})
+
+export default router

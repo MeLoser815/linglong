@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS settlements;
+DROP TABLE IF EXISTS agent_balances;
+DROP TABLE IF EXISTS balance_logs;
+DROP TABLE IF EXISTS commission_ledgers;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS commission_rules;
+DROP TABLE IF EXISTS agents;
+DROP TABLE IF EXISTS merchants;
+DROP TABLE IF EXISTS users;

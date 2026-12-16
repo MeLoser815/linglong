@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
+import {
+  LayoutDashboard,
+  Store,
+  GitBranch,
+  ShoppingBag,
+  Wallet,
+  Receipt,
+  Settings2,
+  LogOut,
+} from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
+import { cn } from '@/lib/utils'
+import gsap from 'gsap'
+import { prefetchLists } from '@/lib/cache'
+
+const prefetch = [
+  () => import('@/views/DashboardView.vue'),
+  () => import('@/views/MerchantsView.vue'),
+  () => import('@/views/AgentsView.vue'),
+  () => import('@/views/OrdersView.vue'),
+  () => import('@/views/CommissionsView.vue'),
+  () => import('@/views/SettlementsView.vue'),
+  () => import('@/views/RulesView.vue'),
+  () => import('@/components/charts/TrendChart.vue'),
+  () => import('@/components/charts/ShareChart.vue'),
+]
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const navRef = ref<HTMLElement | null>(null)
+const indicator = ref({ top: 0, height: 0, opacity: 0 })
+const indicatorReady = ref(false)
+
+const nav = [
+  { to: '/', label: '数据总览', icon: LayoutDashboard },
+  { to: '/merchants', label: '商户管理', icon: Store },
+  { to: '/agents', label: '代理关系', icon: GitBranch },
+  { to: '/orders', label: '订单', icon: ShoppingBag },
+  { to: '/commissions', label: '佣金流水', icon: Wallet },
+  { to: '/settlements', label: '结算单', icon: Receipt },
+  { to: '/rules', label: '分佣规则', icon: Settings2 },
+]
+
+function logout() {
+  auth.logout()
+  router.push('/login')
+}
+
+const title = computed(() => (route.meta.title as string) || '商户分佣')
+
+function moveIndicator() {
+  nextTick(() => {
+    const root = navRef.value
+    if (!root) return
+    const active = root.querySelector('[data-active="true"]') as HTMLElement | null
+    if (!active) {
+      gsap.to(indicator.value, { opacity: 0, duration: 0.18, ease: 'power2.out' })
+      return
+    }
+    const next = {
+      top: active.offsetTop,
+      height: active.offsetHeight,
+      opacity: 1,
+    }
+    gsap.killTweensOf(indicator.value)
+    if (!indicatorReady.value) {
+      indicator.value.top = next.top
+      indicator.value.height = next.height
+      indicator.value.opacity = next.opacity
+      indicatorReady.value = true
+      return
+    }
+    gsap.to(indicator.value, {
+      top: next.top,
+      height: next.height,
+      opacity: next.opacity,
+      duration: 0.32,
+      ease: 'power3.out',
+    })
+  })
+}
+
+onMounted(() => {
+  moveIndicator()
+  prefetch.forEach((load) => {
+    void load()
+  })
+  prefetchLists()
+})
+watch(() => route.path, moveIndicator)
+</script>
+
+<template>
+  <div class="flex min-h-full">
+    <aside class="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col border-r border-[rgba(74,120,124,0.12)] bg-white/90 px-3 py-5 shadow-[4px_0_24px_rgba(74,120,124,0.04)] backdrop-blur-xl">
+      <div class="mb-6 flex items-center gap-3 px-3">
+        <div class="pg-seal h-10 w-10 text-base">玲</div>
+        <div class="min-w-0">
+          <div class="text-[16px] font-semibold tracking-[0.16em] text-foreground">玲珑分佣</div>
+          <div class="mt-0.5 text-[11px] tracking-[0.14em] text-muted">玉玲珑 · 分层秩序</div>
+        </div>
+      </div>
+
+      <nav ref="navRef" class="relative flex flex-1 flex-col gap-0.5 px-1">
+        <div
+          class="nav-indicator pointer-events-none absolute left-0 right-0 will-change-transform"
+          :style="{
+            transform: `translateY(${indicator.top}px)`,
+            height: indicator.height + 'px',
+            opacity: indicator.opacity,
+          }"
+        />
+        <RouterLink
+          v-for="item in nav"
+          :key="item.to"
+          :to="item.to"
+          :data-active="route.path === item.to"
+          :class="cn(
+            'group relative z-[1] flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] tracking-[0.08em] text-muted',
+            'transition-[transform,color] duration-200 ease-out',
+            'hover:translate-x-0.5 hover:text-foreground',
+            route.path === item.to && 'text-foreground font-medium',
+          )"
+        >
+          <component
+            :is="item.icon"
+            class="h-4.5 w-4.5 transition-transform duration-300 group-hover:scale-110"
+            :class="route.path === item.to ? 'text-primary' : ''"
+            :stroke-width="1.6"
+          />
+          <span>{{ item.label }}</span>
+        </RouterLink>
+      </nav>
+
+      <div class="mt-3 rounded-2xl border border-[rgba(74,120,124,0.10)] bg-[rgba(238,244,243,0.55)] p-3.5">
+        <div class="mb-1 text-[11px] tracking-[0.12em] text-muted">当前账号</div>
+        <div class="mb-3 truncate text-sm font-medium text-foreground">{{ auth.user?.display_name || auth.user?.username }}</div>
+        <button
+          class="flex w-full items-center justify-center gap-2 rounded-xl border border-[rgba(74,120,124,0.16)] bg-white py-2 text-xs tracking-[0.12em] text-muted transition-[transform,background-color,color,border-color] duration-300 hover:-translate-y-0.5 hover:border-[rgba(74,120,124,0.35)] hover:text-foreground active:scale-[0.98]"
+          @click="logout"
+        >
+          <LogOut class="h-3.5 w-3.5" :stroke-width="1.6" />
+          退出登录
+        </button>
+      </div>
+    </aside>
+
+    <main class="flex min-w-0 flex-1 flex-col">
+      <header class="sticky top-0 z-20 flex items-center justify-between border-b border-[rgba(74,120,124,0.08)] bg-[rgba(246,249,248,0.78)] px-8 py-4 backdrop-blur-xl">
+        <div :key="route.fullPath" class="anim-fade-up">
+          <h1 class="text-[22px] font-semibold tracking-[0.14em] text-[#1e2d32]">{{ title }}</h1>
+          <p class="mt-1 text-xs tracking-[0.08em] text-muted">演示数据 · 非生产环境</p>
+        </div>
+        <div class="rounded-full border border-[rgba(184,160,106,0.28)] bg-[rgba(184,160,106,0.08)] px-3.5 py-1 text-[11px] font-medium tracking-[0.14em] text-[#8a7340]">
+          演示模式
+        </div>
+      </header>
+      <div class="relative flex-1 px-8 py-7">
+        <!-- 不用 Vue Transition / out-in：避免旧页离场与新页叠影或空白 -->
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" :key="route.fullPath" class="page-enter-active relative z-[1]" />
+        </RouterView>
+      </div>
+    </main>
+  </div>
+</template>
