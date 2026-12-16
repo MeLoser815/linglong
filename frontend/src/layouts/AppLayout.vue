@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import {
   LayoutDashboard,
@@ -87,9 +87,13 @@ function moveIndicator() {
       gsap.to(indicator.value, { opacity: 0, duration: 0.18, ease: 'power2.out' })
       return
     }
+    // 子菜单包在 relative 容器里，offsetTop 相对该容器而非 nav；
+    // 用 getBoundingClientRect 相对 nav 计算，并补上 nav 的滚动偏移
+    const navRect = root.getBoundingClientRect()
+    const activeRect = active.getBoundingClientRect()
     const next = {
-      top: active.offsetTop,
-      height: active.offsetHeight,
+      top: activeRect.top - navRect.top - root.clientTop + root.scrollTop,
+      height: activeRect.height,
       opacity: 1,
     }
     gsap.killTweensOf(indicator.value)
@@ -113,6 +117,10 @@ function moveIndicator() {
 onMounted(() => {
   if (personalActive.value) personalOpen.value = true
   moveIndicator()
+  window.addEventListener('resize', onResize)
+  navRef.value?.addEventListener('scroll', onResize, { passive: true })
+  // 字体加载后行高可能微调
+  if (document.fonts?.ready) void document.fonts.ready.then(() => moveIndicator())
   prefetch.forEach((load) => {
     void load()
   })
@@ -125,10 +133,35 @@ watch(
     moveIndicator()
   },
 )
+let followRaf = 0
+// 展开/收起过渡期间逐帧跟随，结束后再校准一次
+function followIndicator(duration = 420) {
+  cancelAnimationFrame(followRaf)
+  const start = performance.now()
+  const tick = () => {
+    moveIndicator()
+    if (performance.now() - start < duration) {
+      followRaf = requestAnimationFrame(tick)
+    } else {
+      setTimeout(moveIndicator, 60)
+    }
+  }
+  followRaf = requestAnimationFrame(tick)
+}
+
 watch(personalOpen, () => {
-  // 展开收起后重算指示条，避免错位
-  setTimeout(moveIndicator, 220)
+  followIndicator()
 })
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(followRaf)
+  window.removeEventListener('resize', onResize)
+  navRef.value?.removeEventListener('scroll', onResize)
+})
+
+function onResize() {
+  moveIndicator()
+}
 </script>
 
 <template>

@@ -200,20 +200,22 @@ onMounted(load)
     <Card class="flex flex-wrap items-center justify-between gap-3 !py-4 anim-fade-up">
       <div class="text-sm text-muted">共 {{ total }} 名代理 · 新增/编辑/启停；上级调整请走「上级迁移」</div>
       <div class="flex flex-wrap items-center gap-2">
-        <Input v-model="keyword" class="w-40" placeholder="搜索名称" @keyup.enter="load" />
-        <select v-model="status" class="h-11 rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm" @change="load">
+        <div class="w-44 shrink-0">
+          <Input v-model="keyword" placeholder="搜索名称" @keyup.enter="load" />
+        </div>
+        <select v-model="status" class="h-11 shrink-0 rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm" @change="load">
           <option value="">全部状态</option>
           <option value="1">启用</option>
           <option value="0">停用</option>
         </select>
-        <select v-model="grade" class="h-11 rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm" @change="load">
+        <select v-model="grade" class="h-11 shrink-0 rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm" @change="load">
           <option value="">全部等级</option>
           <option value="1">普通</option>
           <option value="2">银牌</option>
           <option value="3">金牌</option>
         </select>
-        <Button size="sm" variant="outline" @click="load">查询</Button>
-        <Button size="sm" @click="openCreate">新增代理</Button>
+        <Button size="sm" variant="outline" class="shrink-0" @click="load">查询</Button>
+        <Button size="sm" class="shrink-0" @click="openCreate">新增代理</Button>
       </div>
     </Card>
 

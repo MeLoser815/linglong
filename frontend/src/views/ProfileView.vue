@@ -134,6 +134,10 @@ onMounted(loadMe)
               <span class="font-medium">{{ me.username }}</span>
             </div>
             <div class="flex items-center justify-between gap-3 border-b border-[rgba(74,120,124,0.08)] pb-3">
+              <span class="text-muted">显示名</span>
+              <span class="font-medium">{{ me.display_name || '—' }}</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 border-b border-[rgba(74,120,124,0.08)] pb-3">
               <span class="text-muted">角色</span>
               <Badge tone="info">{{ me.role === 'admin' ? '管理员' : me.role }}</Badge>
             </div>
