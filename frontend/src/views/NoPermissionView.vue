@@ -22,9 +22,9 @@ const home = computed(() => homePathFor(auth.user))
       </div>
       <div class="section-title text-lg">没有权限</div>
       <p class="mt-2 text-sm leading-6 text-muted">
-        <template v-if="denied">您的账号没有被分配访问该页面的权限。</template>
-        <template v-else>您的账号目前没有被分配任何可见菜单。</template>
-        如需开通，请联系管理员在「权限分配」中设置。
+        <template v-if="denied">该页面目前未对普通用户开放。</template>
+        <template v-else>目前没有对普通用户开放任何菜单。</template>
+        如需开通，请联系管理员在「权限分配」的全局设置中开放。
       </p>
       <div class="mt-5 flex justify-center gap-2">
         <Button v-if="home !== '/no-permission'" size="sm" @click="router.replace(home)">返回可用页面</Button>

@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -10,7 +9,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// MenuDef 可分配的菜单
+// MenuDef 可勾选的菜单
 type MenuDef struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
@@ -54,7 +53,7 @@ func allMenuKeys() []string {
 	return keys
 }
 
-// grantableMenu 非管理员可被分配的菜单（权限分配永不开放给非管理员）
+// grantableMenu 普通用户可被开放的菜单（权限分配永不开放给普通用户）
 func grantableMenu(key string) bool {
 	if key == MenuPermissions {
 		return false
@@ -67,17 +66,10 @@ func grantableMenu(key string) bool {
 	return false
 }
 
-// UserMenus 返回账号当前可见的菜单 key
-// 管理员：全部；非管理员未分配过：仅个人中心；已分配：按记录
-func UserMenus(db *gorm.DB, user models.User) ([]string, error) {
-	if user.Role == "admin" {
-		return allMenuKeys(), nil
-	}
-	if !user.MenuPermissionsCustomized {
-		return []string{"profile"}, nil
-	}
-	var rows []models.UserMenuPermission
-	if err := db.Where("user_id = ?", user.ID).Find(&rows).Error; err != nil {
+// GlobalMenus 返回全局设置中普通用户可见的菜单 key（所有普通账号共用）
+func GlobalMenus(db *gorm.DB) ([]string, error) {
+	var rows []models.GlobalMenuPermission
+	if err := db.Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	granted := map[string]bool{}
@@ -91,6 +83,15 @@ func UserMenus(db *gorm.DB, user models.User) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// UserMenus 返回账号当前可见的菜单 key
+// 管理员：全部；普通用户：全局设置中的菜单
+func UserMenus(db *gorm.DB, user models.User) ([]string, error) {
+	if user.Role == "admin" {
+		return allMenuKeys(), nil
+	}
+	return GlobalMenus(db)
 }
 
 func hasAnyMenu(menus []string, keys []string) bool {
@@ -143,7 +144,7 @@ func RequireMenu(db *gorm.DB, keys ...string) gin.HandlerFunc {
 			}
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"code":    http.StatusForbidden,
-				"message": "没有权限：当前账号未被分配" + strings.Join(labels, "或") + "菜单",
+				"message": "没有权限：全局设置未对普通用户开放" + strings.Join(labels, "或") + "菜单",
 			})
 			return
 		}
@@ -155,74 +156,37 @@ type PermissionHandler struct {
 	DB *gorm.DB
 }
 
-type permissionAccount struct {
-	ID          uint64   `json:"id"`
-	Username    string   `json:"username"`
-	DisplayName string   `json:"display_name"`
-	Role        string   `json:"role"`
-	Status      int8     `json:"status"`
-	Customized  bool     `json:"customized"`
-	Menus       []string `json:"menus"`
-}
-
-func toPermissionAccount(db *gorm.DB, u models.User) (permissionAccount, error) {
-	menus, err := UserMenus(db, u)
-	return permissionAccount{
-		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, Role: u.Role,
-		Status: u.Status, Customized: u.MenuPermissionsCustomized, Menus: menus,
-	}, err
-}
-
-// Menus 菜单定义（管理员）
-func (h *PermissionHandler) Menus(c *gin.Context) {
+func grantableMenus() []MenuDef {
 	grantable := []MenuDef{}
 	for _, m := range AllMenus {
 		if grantableMenu(m.Key) {
 			grantable = append(grantable, m)
 		}
 	}
-	OK(c, gin.H{"all": AllMenus, "grantable": grantable, "default_menus": []string{"profile"}})
+	return grantable
 }
 
-// Accounts 列出全部登录账号及其菜单
-func (h *PermissionHandler) Accounts(c *gin.Context) {
-	var users []models.User
-	if err := h.DB.Order("role = 'admin' DESC, id ASC").Find(&users).Error; err != nil {
-		Fail(c, http.StatusInternalServerError, "读取账号失败")
+// Menus 菜单定义（管理员）
+func (h *PermissionHandler) Menus(c *gin.Context) {
+	OK(c, gin.H{"all": AllMenus, "grantable": grantableMenus(), "default_menus": []string{"profile"}})
+}
+
+// Global 读取普通用户共用的全局菜单设置（仅管理员）
+func (h *PermissionHandler) Global(c *gin.Context) {
+	menus, err := GlobalMenus(h.DB)
+	if err != nil {
+		Fail(c, http.StatusInternalServerError, "读取菜单权限失败")
 		return
 	}
-	list := make([]permissionAccount, 0, len(users))
-	for _, u := range users {
-		acc, err := toPermissionAccount(h.DB, u)
-		if err != nil {
-			Fail(c, http.StatusInternalServerError, "读取菜单权限失败")
-			return
-		}
-		list = append(list, acc)
-	}
-	OK(c, gin.H{"list": list})
+	OK(c, gin.H{"menus": menus, "all": AllMenus, "grantable": grantableMenus(), "default_menus": []string{"profile"}})
 }
 
 type savePermissionsReq struct {
 	Menus *[]string `json:"menus"`
 }
 
-// Save 保存某个账号可见的菜单
-func (h *PermissionHandler) Save(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil {
-		Fail(c, http.StatusBadRequest, "账号 ID 无效")
-		return
-	}
-	var target models.User
-	if err := h.DB.First(&target, id).Error; err != nil {
-		Fail(c, http.StatusNotFound, "账号不存在")
-		return
-	}
-	if target.Role == "admin" {
-		Fail(c, http.StatusBadRequest, "管理员始终拥有全部菜单，无需也不能修改")
-		return
-	}
+// SaveGlobal 保存普通用户共用的全局菜单设置（仅管理员）
+func (h *PermissionHandler) SaveGlobal(c *gin.Context) {
 	var req savePermissionsReq
 	if err := c.ShouldBindJSON(&req); err != nil || req.Menus == nil {
 		Fail(c, http.StatusBadRequest, "请提交菜单列表")
@@ -233,7 +197,7 @@ func (h *PermissionHandler) Save(c *gin.Context) {
 	for _, raw := range *req.Menus {
 		k := strings.TrimSpace(raw)
 		if k == MenuPermissions {
-			Fail(c, http.StatusBadRequest, "「权限分配」只能由管理员使用，不能分配给普通账号")
+			Fail(c, http.StatusBadRequest, "「权限分配」只能由管理员使用，不能开放给普通用户")
 			return
 		}
 		if !grantableMenu(k) {
@@ -245,16 +209,16 @@ func (h *PermissionHandler) Save(c *gin.Context) {
 			menus = append(menus, k)
 		}
 	}
-	err = h.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("user_id = ?", target.ID).Delete(&models.UserMenuPermission{}).Error; err != nil {
+	err := h.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("1 = 1").Delete(&models.GlobalMenuPermission{}).Error; err != nil {
 			return err
 		}
 		for _, k := range menus {
-			if err := tx.Create(&models.UserMenuPermission{UserID: target.ID, MenuKey: k}).Error; err != nil {
+			if err := tx.Create(&models.GlobalMenuPermission{MenuKey: k}).Error; err != nil {
 				return err
 			}
 		}
-		return tx.Model(&models.User{}).Where("id = ?", target.ID).Update("menu_permissions_customized", true).Error
+		return nil
 	})
 	if err != nil {
 		Fail(c, http.StatusInternalServerError, "保存菜单权限失败")
@@ -266,12 +230,11 @@ func (h *PermissionHandler) Save(c *gin.Context) {
 			labels = append(labels, m.Label)
 		}
 	}
-	detail := "清空全部菜单"
+	detail := "普通用户可见菜单：无"
 	if len(labels) > 0 {
-		detail = "可见菜单：" + strings.Join(labels, "、")
+		detail = "普通用户可见菜单：" + strings.Join(labels, "、")
 	}
-	WriteOpLog(h.DB, c, "permissions", "save", target.Username, detail)
-	target.MenuPermissionsCustomized = true
-	acc, _ := toPermissionAccount(h.DB, target)
-	OK(c, acc)
+	WriteOpLog(h.DB, c, "permissions", "save_global", "全局菜单设置", detail)
+	saved, _ := GlobalMenus(h.DB)
+	OK(c, gin.H{"menus": saved})
 }

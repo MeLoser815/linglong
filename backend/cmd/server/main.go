@@ -149,8 +149,8 @@ func main() {
 
 				// 权限分配（仅管理员）
 				admin.GET("/permissions/menus", permH.Menus)
-				admin.GET("/permissions/accounts", permH.Accounts)
-				admin.PUT("/permissions/accounts/:id", permH.Save)
+				admin.GET("/permissions/global", permH.Global)
+				admin.PUT("/permissions/global", permH.SaveGlobal)
 			}
 		}
 	}

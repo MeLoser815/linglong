@@ -72,7 +72,7 @@ const allPersonalChildren = [
   { to: '/agent-migrate', key: 'agent-migrate', label: '上级迁移', icon: ArrowRightLeft },
 ]
 
-// 只显示管理员分配给当前账号的菜单（管理员显示全部）
+// 普通用户只显示全局设置中开放的菜单（管理员显示全部）
 const nav = computed(() => allNav.filter((item) => canSeeMenu(auth.user, item.key)))
 const personalChildren = computed(() => allPersonalChildren.filter((item) => canSeeMenu(auth.user, item.key)))
 
@@ -312,7 +312,7 @@ function onResize() {
           data-testid="denied-notice"
         >
           <ShieldCheck class="h-4 w-4" :stroke-width="1.6" />
-          <span>没有权限：您的账号未被分配访问该页面的菜单，已为您跳转到可用页面。</span>
+          <span>没有权限：该页面未对普通用户开放，已为您跳转到可用页面。</span>
         </div>
         <RouterView v-slot="{ Component }">
           <component :is="Component" :key="route.fullPath" class="page-enter-active relative z-[1]" />
