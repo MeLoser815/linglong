@@ -145,6 +145,9 @@ async function onSubmit() {
               </Button>
             </div>
             <p class="text-center text-[11px] tracking-[0.08em] text-muted/80">演示账号 admin / admin123</p>
+            <p class="text-center text-[11px] tracking-[0.08em] text-muted/80">
+              <a href="/apply" class="text-primary hover:underline">供货商入驻申请</a>
+            </p>
           </form>
         </div>
       </Motion>

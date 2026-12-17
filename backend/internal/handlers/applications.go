@@ -115,7 +115,6 @@ func (h *ApplicationHandler) Detail(c *gin.Context) {
 		Fail(c, http.StatusNotFound, "申请不存在")
 		return
 	}
-	WriteOpLog(h.DB, c, "application", "approve", app.Name, "入驻申请通过")
 	list := []models.MerchantApplication{app}
 	h.attachNames(list)
 	OK(c, list[0])
@@ -168,7 +167,7 @@ func (h *ApplicationHandler) Approve(c *gin.Context) {
 		Fail(c, http.StatusInternalServerError, "审核失败")
 		return
 	}
-	WriteOpLog(h.DB, c, "application", "reject", app.Name, "入驻申请拒绝: "+app.RejectReason)
+	WriteOpLog(h.DB, c, "application", "approve", app.Name, "入驻申请通过")
 	list := []models.MerchantApplication{app}
 	h.attachNames(list)
 	OK(c, list[0])
@@ -211,6 +210,7 @@ func (h *ApplicationHandler) Reject(c *gin.Context) {
 		Fail(c, http.StatusInternalServerError, "拒绝失败")
 		return
 	}
+	WriteOpLog(h.DB, c, "application", "reject", app.Name, "入驻申请拒绝: "+app.RejectReason)
 	list := []models.MerchantApplication{app}
 	h.attachNames(list)
 	OK(c, list[0])

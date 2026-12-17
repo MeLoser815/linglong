@@ -11,11 +11,19 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/apply',
+      name: 'apply',
+      component: () => import('@/views/ApplyView.vue'),
+      meta: { public: true, title: '供货商入驻申请' },
+    },
+    {
       path: '/',
       component: () => import('@/layouts/AppLayout.vue'),
       children: [
         { path: '', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '数据总览' } },
-        { path: 'merchants', name: 'merchants', component: () => import('@/views/MerchantsView.vue'), meta: { title: '商户管理' } },
+        { path: 'merchants', name: 'merchants', component: () => import('@/views/MerchantsView.vue'), meta: { title: '供货商管理' } },
+        { path: 'merchants/:id/products', name: 'merchant-products', component: () => import('@/views/MerchantProductsView.vue'), meta: { title: '供货商商品' } },
+        { path: 'applications', name: 'applications', component: () => import('@/views/ApplicationsView.vue'), meta: { title: '入驻审核' } },
         { path: 'agents', name: 'agents', component: () => import('@/views/AgentsView.vue'), meta: { title: '代理关系' } },
         { path: 'orders', name: 'orders', component: () => import('@/views/OrdersView.vue'), meta: { title: '订单列表' } },
         { path: 'commissions', name: 'commissions', component: () => import('@/views/CommissionsView.vue'), meta: { title: '佣金流水' } },

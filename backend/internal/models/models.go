@@ -9,6 +9,9 @@ import (
 const (
 	ModeAgent = "agent" // 代理模式：按上下级链路距离分佣
 	ModeLevel = "level" // 等级模式：按代理自身等级分佣
+
+	SettingGlobalMarkupRate         = "global_markup_rate"
+	SettingPlatformDefaultAgentRate = "platform_default_agent_rate"
 )
 
 type User struct {
@@ -29,9 +32,10 @@ type Merchant struct {
 	Name             string    `gorm:"size:128" json:"name"`
 	ContactName      string    `gorm:"size:64" json:"contact_name"`
 	ContactPhone     string    `gorm:"size:32" json:"contact_phone"`
-	CommissionMode   string    `gorm:"size:16;default:agent" json:"commission_mode"`
-	ReferrerAgentID  *uint64   `json:"referrer_agent_id"`
-	Status           int8      `gorm:"default:1" json:"status"`
+	CommissionMode  string           `gorm:"size:16;default:agent" json:"commission_mode"`
+	ReferrerAgentID *uint64          `json:"referrer_agent_id"`
+	MarkupRate      *decimal.Decimal `gorm:"type:decimal(10,6)" json:"markup_rate"` // nil=跟随统一加价
+	Status          int8             `gorm:"default:1" json:"status"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }
@@ -42,7 +46,7 @@ type Agent struct {
 	ParentID  *uint64         `json:"parent_id"`
 	Name      string          `gorm:"size:128" json:"name"`
 	Level     int             `gorm:"default:1" json:"level"`  // 树深度（展示用）
-	Grade     int             `gorm:"default:1" json:"grade"`  // 等级模式：1普通 2银牌 3金牌
+	Grade     int             `gorm:"default:1" json:"grade"`  // 等级模式底层字段（界面不展示为等级划分）
 	Rate      decimal.Decimal `gorm:"type:decimal(10,6)" json:"rate"` // 个人费率 0~1；迁移时上级须 >= 自己
 	Path      string          `gorm:"size:512" json:"path"`
 	Status    int8            `gorm:"default:1" json:"status"`
@@ -132,7 +136,7 @@ type Settlement struct {
 	AgentName    string          `gorm:"-" json:"agent_name"`
 }
 
-// MerchantApplication 商户入驻申请
+// MerchantApplication 供货商入驻申请
 type MerchantApplication struct {
 	ID               uint64     `gorm:"primaryKey" json:"id"`
 	Name             string     `gorm:"size:128" json:"name"`
@@ -150,6 +154,30 @@ type MerchantApplication struct {
 	UpdatedAt        time.Time  `json:"updated_at"`
 	ReferrerName     string     `gorm:"-" json:"referrer_name,omitempty"`
 	ReviewerName     string     `gorm:"-" json:"reviewer_name,omitempty"`
+}
+
+// SystemSetting 系统配置（统一加价、平台默认代理费率等）
+type SystemSetting struct {
+	SettingKey   string    `gorm:"column:setting_key;size:64;primaryKey" json:"setting_key"`
+	SettingValue string    `gorm:"column:setting_value;size:255" json:"setting_value"`
+	Description  string    `gorm:"size:255" json:"description"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// Product 供货商商品
+type Product struct {
+	ID             uint64           `gorm:"primaryKey" json:"id"`
+	MerchantID     uint64           `json:"merchant_id"`
+	Name           string           `gorm:"size:128" json:"name"`
+	CostPrice      decimal.Decimal  `gorm:"type:decimal(18,2)" json:"cost_price"`
+	SpecifiedPrice *decimal.Decimal `gorm:"type:decimal(18,2)" json:"specified_price"` // nil=按加价计算
+	Status         int8             `gorm:"default:1" json:"status"`
+	CreatedAt      time.Time        `json:"created_at"`
+	UpdatedAt      time.Time        `json:"updated_at"`
+	SellPrice       decimal.Decimal `gorm:"-" json:"sell_price"`
+	PriceSource     string          `gorm:"-" json:"price_source"` // specified | merchant_markup | global_markup
+	EffectiveMarkup decimal.Decimal `gorm:"-" json:"effective_markup"`
+	MerchantName    string          `gorm:"-" json:"merchant_name,omitempty"`
 }
 
 // OperationLog 操作日志

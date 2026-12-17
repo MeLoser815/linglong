@@ -63,6 +63,9 @@ func main() {
 	dashH := &handlers.DashboardHandler{DB: db}
 	crudH := &handlers.CRUDHandler{DB: db}
 	appH := &handlers.ApplicationHandler{DB: db}
+	merchantH := &handlers.MerchantHandler{DB: db}
+	productH := &handlers.ProductHandler{DB: db}
+	settingsH := &handlers.SettingsHandler{DB: db}
 	orderH := &handlers.OrderHandler{DB: db, Asynq: asynqClient}
 	ruleH := &handlers.RuleHandler{DB: db}
 	profileH := &handlers.ProfileHandler{DB: db}
@@ -87,7 +90,9 @@ func main() {
 			authz.PUT("/profile/password", profileH.ChangePassword)
 			authz.PUT("/profile/invite-code", profileH.UpdateInviteCode)
 			authz.GET("/dashboard/stats", dashH.Stats)
-			authz.GET("/merchants", crudH.Merchants)
+			authz.GET("/merchants", merchantH.List)
+			authz.GET("/merchants/:id", merchantH.Detail)
+			authz.GET("/settings", settingsH.Get)
 			authz.GET("/agents", crudH.Agents)
 			authz.GET("/commissions", crudH.Commissions)
 			authz.GET("/settlements", crudH.Settlements)
@@ -107,6 +112,17 @@ func main() {
 				admin.GET("/merchant-applications/:id", appH.Detail)
 				admin.POST("/merchant-applications/:id/approve", appH.Approve)
 				admin.POST("/merchant-applications/:id/reject", appH.Reject)
+
+				admin.POST("/merchants", merchantH.Create)
+				admin.PUT("/merchants/:id", merchantH.Update)
+				admin.POST("/merchants/:id/markup", merchantH.SetMarkup)
+				admin.GET("/merchants/:id/products", productH.List)
+				admin.POST("/merchants/:id/products", productH.Create)
+				admin.PUT("/merchants/:id/products/:productId", productH.Update)
+				admin.DELETE("/merchants/:id/products/:productId", productH.Delete)
+				admin.POST("/merchants/:id/products/preview-price", productH.PreviewPrice)
+
+				admin.PUT("/settings", settingsH.Update)
 
 				admin.POST("/orders", orderH.Create)
 				admin.POST("/orders/:id/pay", orderH.Pay)

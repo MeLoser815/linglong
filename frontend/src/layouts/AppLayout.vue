@@ -15,6 +15,7 @@ import {
   ScrollText,
   ArrowRightLeft,
   ChevronDown,
+  ClipboardCheck,
 } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 import { cn } from '@/lib/utils'
@@ -24,6 +25,8 @@ import { prefetchLists } from '@/lib/cache'
 const prefetch = [
   () => import('@/views/DashboardView.vue'),
   () => import('@/views/MerchantsView.vue'),
+  () => import('@/views/ApplicationsView.vue'),
+  () => import('@/views/MerchantProductsView.vue'),
   () => import('@/views/AgentsView.vue'),
   () => import('@/views/OrdersView.vue'),
   () => import('@/views/CommissionsView.vue'),
@@ -49,7 +52,8 @@ const personalOpen = ref(personalPaths.includes(route.path))
 
 const nav = [
   { to: '/', label: '数据总览', icon: LayoutDashboard },
-  { to: '/merchants', label: '商户管理', icon: Store },
+  { to: '/merchants', label: '供货商管理', icon: Store },
+  { to: '/applications', label: '入驻审核', icon: ClipboardCheck },
   { to: '/agents', label: '代理关系', icon: GitBranch },
   { to: '/orders', label: '订单', icon: ShoppingBag },
   { to: '/commissions', label: '佣金流水', icon: Wallet },

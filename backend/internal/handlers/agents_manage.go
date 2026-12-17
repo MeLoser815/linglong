@@ -180,23 +180,50 @@ func (h *AgentManageHandler) Create(c *gin.Context) {
 	if req.Status != nil {
 		status = *req.Status
 	}
-	rate, err := parseRate(req.Rate, defaultRateForGrade(grade))
-	if err != nil {
-		Fail(c, http.StatusBadRequest, err.Error())
-		return
-	}
 
-	agent := models.Agent{Name: name, Grade: grade, Status: status, Level: 1, Rate: rate}
+	var parent *models.Agent
 	if req.ParentID != nil {
-		var parent models.Agent
-		if err := h.DB.First(&parent, *req.ParentID).Error; err != nil {
+		var p models.Agent
+		if err := h.DB.First(&p, *req.ParentID).Error; err != nil {
 			Fail(c, http.StatusBadRequest, "上级代理不存在")
 			return
 		}
-		if parent.Status != 1 {
+		if p.Status != 1 {
 			Fail(c, http.StatusBadRequest, "上级代理已停用，不能挂靠")
 			return
 		}
+		parent = &p
+	}
+
+	var rate decimal.Decimal
+	var err error
+	if parent == nil {
+		// 平台直属下级：未填费率时用平台默认费率（默认 0.2）
+		fallback := GetPlatformDefaultAgentRate(h.DB)
+		rate, err = parseRate(req.Rate, fallback)
+		if err != nil {
+			Fail(c, http.StatusBadRequest, err.Error())
+			return
+		}
+	} else {
+		// 有上级：不自动套平台默认费率，必须填写，且不能高于上级费率
+		if req.Rate == nil {
+			Fail(c, http.StatusBadRequest, "请填写该代理费率（下级代理不自动使用平台默认费率）")
+			return
+		}
+		rate, err = parseRate(req.Rate, decimal.Zero)
+		if err != nil {
+			Fail(c, http.StatusBadRequest, err.Error())
+			return
+		}
+		if rate.GreaterThan(parent.Rate) {
+			Fail(c, http.StatusBadRequest, fmt.Sprintf("费率不能高于上级费率（上级 %s）", formatRatePercent(parent.Rate)))
+			return
+		}
+	}
+
+	agent := models.Agent{Name: name, Grade: grade, Status: status, Level: 1, Rate: rate}
+	if parent != nil {
 		agent.ParentID = req.ParentID
 		agent.Level = parent.Level + 1
 	}
@@ -221,7 +248,7 @@ func (h *AgentManageHandler) Create(c *gin.Context) {
 	}
 
 	WriteOpLog(h.DB, c, "agent", "create", fmt.Sprintf("#%d %s", agent.ID, agent.Name),
-		fmt.Sprintf("账号=%s 等级=%s 费率=%s 层级=L%d", username, gradeLabel(agent.Grade), formatRatePercent(agent.Rate), agent.Level))
+		fmt.Sprintf("账号=%s 费率=%s 层级=L%d", username, formatRatePercent(agent.Rate), agent.Level))
 	OK(c, h.attachMeta([]models.Agent{agent})[0])
 }
 
@@ -268,10 +295,18 @@ func (h *AgentManageHandler) Update(c *gin.Context) {
 			Fail(c, http.StatusBadRequest, err.Error())
 			return
 		}
+		if agent.ParentID != nil {
+			var parent models.Agent
+			if err := h.DB.First(&parent, *agent.ParentID).Error; err == nil {
+				if parsed.GreaterThan(parent.Rate) {
+					Fail(c, http.StatusBadRequest, fmt.Sprintf("费率不能高于上级费率（上级 %s）", formatRatePercent(parent.Rate)))
+					return
+				}
+			}
+		}
 		updates["rate"] = parsed
-	} else if grade != oldGrade && rateEqual(agent.Rate, defaultRateForGrade(oldGrade)) {
-		updates["rate"] = defaultRateForGrade(grade)
 	}
+	_ = oldGrade // grade 仍保留底层字段，但不再随等级默认改费率
 
 	if err := h.DB.Model(&agent).Updates(updates).Error; err != nil {
 		Fail(c, http.StatusInternalServerError, "更新失败")
@@ -279,7 +314,7 @@ func (h *AgentManageHandler) Update(c *gin.Context) {
 	}
 	h.DB.First(&agent, id)
 	WriteOpLog(h.DB, c, "agent", "update", fmt.Sprintf("#%d %s", agent.ID, agent.Name),
-		fmt.Sprintf("等级=%s 费率=%s 状态=%d", gradeLabel(agent.Grade), formatRatePercent(agent.Rate), agent.Status))
+		fmt.Sprintf("费率=%s 状态=%d", formatRatePercent(agent.Rate), agent.Status))
 	OK(c, h.attachMeta([]models.Agent{agent})[0])
 }
 

@@ -300,6 +300,9 @@ func ensureExtras(db *gorm.DB) error {
 	if err := ensureAgentAccountsAndRates(db); err != nil {
 		return err
 	}
+	if err := ensureSettingsAndProducts(db); err != nil {
+		return err
+	}
 
 	var logCount int64
 	db.Model(&models.OperationLog{}).Count(&logCount)
@@ -370,6 +373,77 @@ func ensureAgentAccountsAndRates(db *gorm.DB) error {
 	}
 	return nil
 }
+
+func ensureSettingsAndProducts(db *gorm.DB) error {
+	ensureSetting(db, models.SettingGlobalMarkupRate, "0.300000", "供货商统一加价率，默认 0.3（即 30%）")
+	ensureSetting(db, models.SettingPlatformDefaultAgentRate, "0.200000", "平台管理员直属下级代理默认费率")
+
+	var productCount int64
+	db.Model(&models.Product{}).Count(&productCount)
+	if productCount > 0 {
+		return nil
+	}
+	var merchants []models.Merchant
+	db.Order("id asc").Limit(3).Find(&merchants)
+	if len(merchants) == 0 {
+		return nil
+	}
+	// 给第一家设单独加价 0.25，其余跟随统一 0.3
+	m25 := decimal.RequireFromString("0.250000")
+	db.Model(&merchants[0]).Update("markup_rate", m25)
+
+	samples := []struct {
+		mid   uint64
+		name  string
+		cost  string
+		spec  *string
+	}{
+		{merchants[0].ID, "精品美式咖啡豆 454g", "100.00", nil},
+		{merchants[0].ID, "限定礼盒套装", "200.00", strPtr("288.00")},
+	}
+	if len(merchants) > 1 {
+		samples = append(samples,
+			struct {
+				mid  uint64
+				name string
+				cost string
+				spec *string
+			}{merchants[1].ID, "有机生菜 500g", "12.00", nil},
+			struct {
+				mid  uint64
+				name string
+				cost string
+				spec *string
+			}{merchants[1].ID, "时令果篮", "68.00", strPtr("88.00")},
+		)
+	}
+	for _, s := range samples {
+		p := models.Product{
+			MerchantID: s.mid, Name: s.name,
+			CostPrice: decimal.RequireFromString(s.cost), Status: 1,
+		}
+		if s.spec != nil {
+			v := decimal.RequireFromString(*s.spec)
+			p.SpecifiedPrice = &v
+		}
+		if err := db.Create(&p).Error; err != nil {
+			return err
+		}
+	}
+	log.Println("seed extras: settings + demo products")
+	return nil
+}
+
+func ensureSetting(db *gorm.DB, key, value, desc string) {
+	var n int64
+	db.Model(&models.SystemSetting{}).Where("setting_key = ?", key).Count(&n)
+	if n > 0 {
+		return
+	}
+	_ = db.Create(&models.SystemSetting{SettingKey: key, SettingValue: value, Description: desc}).Error
+}
+
+func strPtr(s string) *string { return &s }
 
 func ensureLevelRule(db *gorm.DB, level int, name, rate, desc string) {
 	var n int64
