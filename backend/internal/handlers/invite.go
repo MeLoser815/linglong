@@ -33,5 +33,11 @@ func rateEqual(a, b decimal.Decimal) bool {
 }
 
 func formatRatePercent(r decimal.Decimal) string {
-	return r.Mul(decimal.NewFromInt(100)).StringFixed(2) + "%"
+	s := r.StringFixed(6)
+	s = strings.TrimRight(s, "0")
+	s = strings.TrimRight(s, ".")
+	if s == "" || s == "-" {
+		return "0"
+	}
+	return s
 }

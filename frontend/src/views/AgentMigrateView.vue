@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import DataTable from '@/components/DataTable.vue'
 import api from '@/lib/api'
+import { formatRate } from '@/lib/utils'
 
 type AgentOpt = {
   id: number
@@ -59,11 +60,7 @@ const histTotal = ref(0)
 const histLoading = ref(true)
 const histKey = ref(0)
 
-const fmtRate = (v: number | string | null | undefined) => {
-  if (v === null || v === undefined || v === '') return '—'
-  const n = Number(v)
-  return Number.isFinite(n) ? (n * 100).toFixed(2) + '%' : '—'
-}
+const fmtRate = (v: number | string | null | undefined) => formatRate(v)
 
 const histColumns: ColumnDef<Hist>[] = [
   { accessorKey: 'id', header: 'ID' },

@@ -128,7 +128,7 @@ func parseRate(r *decimal.Decimal, fallback decimal.Decimal) (decimal.Decimal, e
 		return fallback, nil
 	}
 	if r.IsNegative() || r.GreaterThan(decimal.NewFromInt(1)) {
-		return decimal.Zero, fmt.Errorf("费率需在 0 到 1 之间（即 0%%~100%%）")
+		return decimal.Zero, fmt.Errorf("费率需为 0 到 1 之间的小数，如 0.2")
 	}
 	return *r, nil
 }

@@ -47,12 +47,12 @@ func fullSeed(db *gorm.DB, client *asynq.Client) error {
 	}
 
 	rules := []models.CommissionRule{
-		{Name: "一级代理佣金", Mode: models.ModeAgent, Level: 1, Rate: decimal.RequireFromString("0.080000"), Description: "代理模式直推：订单金额 8%", Status: 1},
-		{Name: "二级代理佣金", Mode: models.ModeAgent, Level: 2, Rate: decimal.RequireFromString("0.030000"), Description: "代理模式上级：订单金额 3%", Status: 1},
-		{Name: "三级代理佣金", Mode: models.ModeAgent, Level: 3, Rate: decimal.RequireFromString("0.010000"), Description: "代理模式再上级：订单金额 1%", Status: 1},
-		{Name: "普通代理佣金", Mode: models.ModeLevel, Level: 1, Rate: decimal.RequireFromString("0.050000"), Description: "等级模式：普通代理 5%", Status: 1},
-		{Name: "银牌代理佣金", Mode: models.ModeLevel, Level: 2, Rate: decimal.RequireFromString("0.080000"), Description: "等级模式：银牌代理 8%", Status: 1},
-		{Name: "金牌代理佣金", Mode: models.ModeLevel, Level: 3, Rate: decimal.RequireFromString("0.120000"), Description: "等级模式：金牌代理 12%", Status: 1},
+		{Name: "一级代理佣金", Mode: models.ModeAgent, Level: 1, Rate: decimal.RequireFromString("0.080000"), Description: "代理模式直推：订单金额 × 0.08", Status: 1},
+		{Name: "二级代理佣金", Mode: models.ModeAgent, Level: 2, Rate: decimal.RequireFromString("0.030000"), Description: "代理模式上级：订单金额 × 0.03", Status: 1},
+		{Name: "三级代理佣金", Mode: models.ModeAgent, Level: 3, Rate: decimal.RequireFromString("0.010000"), Description: "代理模式再上级：订单金额 × 0.01", Status: 1},
+		{Name: "普通代理佣金", Mode: models.ModeLevel, Level: 1, Rate: decimal.RequireFromString("0.050000"), Description: "等级模式：普通代理 0.05", Status: 1},
+		{Name: "银牌代理佣金", Mode: models.ModeLevel, Level: 2, Rate: decimal.RequireFromString("0.080000"), Description: "等级模式：银牌代理 0.08", Status: 1},
+		{Name: "金牌代理佣金", Mode: models.ModeLevel, Level: 3, Rate: decimal.RequireFromString("0.120000"), Description: "等级模式：金牌代理 0.12", Status: 1},
 	}
 	if err := db.Create(&rules).Error; err != nil {
 		return err
@@ -205,9 +205,9 @@ func fullSeed(db *gorm.DB, client *asynq.Client) error {
 // ensureExtras 在已有库上补齐等级规则、代理 grade、入驻申请与模式演示订单
 func ensureExtras(db *gorm.DB) error {
 	// 代理模式规则补 mode 字段已由 migration 默认 agent；确保等级规则存在
-	ensureLevelRule(db, 1, "普通代理佣金", "0.050000", "等级模式：普通代理 5%")
-	ensureLevelRule(db, 2, "银牌代理佣金", "0.080000", "等级模式：银牌代理 8%")
-	ensureLevelRule(db, 3, "金牌代理佣金", "0.120000", "等级模式：金牌代理 12%")
+	ensureLevelRule(db, 1, "普通代理佣金", "0.050000", "等级模式：普通代理 0.05")
+	ensureLevelRule(db, 2, "银牌代理佣金", "0.080000", "等级模式：银牌代理 0.08")
+	ensureLevelRule(db, 3, "金牌代理佣金", "0.120000", "等级模式：金牌代理 0.12")
 
 	// 为代理补 grade（按树深度粗略映射，仅在仍为默认 1 且 level>1 时调整展示用）
 	var agents []models.Agent

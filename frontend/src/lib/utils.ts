@@ -11,6 +11,9 @@ export function formatMoney(v: string | number | null | undefined) {
 }
 
 export function formatRate(v: string | number | null | undefined) {
-  const n = Number(v ?? 0)
-  return (n * 100).toFixed(2) + '%'
+  if (v === null || v === undefined || v === '') return '—'
+  const n = Number(v)
+  if (!Number.isFinite(n)) return '—'
+  const s = n.toFixed(6).replace(/\.?0+$/, '')
+  return s === '' || s === '-' ? '0' : s
 }

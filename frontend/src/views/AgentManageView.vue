@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import DataTable from '@/components/DataTable.vue'
 import api from '@/lib/api'
+import { formatRate } from '@/lib/utils'
 
 type Row = {
   id: number
@@ -54,8 +55,7 @@ const columns = computed<ColumnDef<Row>[]>(() => [
     accessorKey: 'rate',
     header: '费率',
     cell: ({ row }) => {
-      const r = Number(row.original.rate)
-      return Number.isFinite(r) ? (r * 100).toFixed(2) + '%' : '—'
+      return formatRate(row.original.rate)
     },
   },
   {
@@ -142,7 +142,7 @@ function openCreate() {
 
 function openEdit(row: Row) {
   editing.value = row
-  form.value = { name: row.name, parent_id: '', grade: String(row.grade || 1), status: String(row.status), rate: row.rate != null && row.rate !== '' ? String(Number(row.rate) * 100) : '' }
+  form.value = { name: row.name, parent_id: '', grade: String(row.grade || 1), status: String(row.status), rate: row.rate != null && row.rate !== '' ? formatRate(row.rate) : '' }
   showForm.value = true
   msg.value = ''
   err.value = ''
@@ -159,16 +159,28 @@ async function submitForm() {
     err.value = '请填写代理名称'
     return
   }
+  const rateText = String(form.value.rate ?? '').trim()
+  let rateValue: string | undefined
+  if (rateText !== '') {
+    const n = Number(rateText)
+    if (!Number.isFinite(n) || n < 0 || n > 1) {
+      err.value = '个人费率需为 0 到 1 之间的小数，如 0.2'
+      return
+    }
+    rateValue = rateText
+  }
   saving.value = true
   err.value = ''
   msg.value = ''
   try {
     if (editing.value) {
-      const { data } = await api.put(`/agents/${editing.value.id}`, {
+      const body: Record<string, unknown> = {
         name,
         grade: Number(form.value.grade),
         status: Number(form.value.status),
-      })
+      }
+      if (rateValue !== undefined) body.rate = rateValue
+      const { data } = await api.put('/agents/' + editing.value.id, body)
       if (data.code !== 0) throw new Error(data.message || '更新失败')
       msg.value = '代理已更新'
     } else {
@@ -177,6 +189,7 @@ async function submitForm() {
         grade: Number(form.value.grade),
         status: Number(form.value.status),
       }
+      if (rateValue !== undefined) body.rate = rateValue
       if (form.value.parent_id) body.parent_id = Number(form.value.parent_id)
       const { data } = await api.post('/agents', body)
       if (data.code !== 0) throw new Error(data.message || '创建失败')
@@ -256,7 +269,7 @@ onMounted(load)
             <option value="2">银牌</option>
             <option value="3">金牌</option>
           </select>
-          <Input v-model="form.rate" placeholder="个人费率%（可空，默认按等级）" />
+          <Input v-model="form.rate" placeholder="个人费率，如 0.2（可空，默认按等级）" />
           <select v-model="form.status" class="h-11 w-full rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm">
             <option value="1">启用</option>
             <option value="0">停用</option>
