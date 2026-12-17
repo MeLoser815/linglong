@@ -81,34 +81,56 @@ async function submit() {
         提交后由平台管理员审核。通过后即可入驻；供货商无等级、不参与分佣。默认统一加价 30%，也可由管理员单独调整。
       </p>
 
-      <div class="space-y-3">
-        <Input v-model="form.name" placeholder="供货商名称" />
-        <Input v-model="form.contact_name" placeholder="联系人" />
-        <Input v-model="form.contact_phone" placeholder="联系电话" />
-        <div>
-          <Input v-model="form.tg_account" placeholder="TG 号（Telegram 账号，如 @your_tg）" />
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <div class="relative flex-1">
-              <Input v-model="form.discount_percent" placeholder="优惠比例（0–100，如 50）" class="pr-9" />
-              <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>
-            </div>
-            <Transition name="discount-chip">
-              <span
-                v-if="discountPreview"
-                class="inline-flex h-9 shrink-0 items-center rounded-full border border-[rgba(63,122,92,0.24)] bg-[rgba(63,122,92,0.08)] px-3 text-sm font-medium tracking-wide text-[#3f7a5c]"
-                data-testid="discount-preview"
-              >{{ discountPreview }}</span>
-            </Transition>
+      <div class="space-y-3.5">
+        <div class="field-row">
+          <label class="field-label" for="apply-name">供货商名称</label>
+          <div class="min-w-0 flex-1">
+            <Input id="apply-name" v-model="form.name" placeholder="请输入供货商名称" />
           </div>
-          <p class="mt-1.5 pl-1 text-xs text-muted">填写您能提供的优惠比例，例如填 50 将显示为「优惠50%」</p>
         </div>
-        <select v-model="form.commission_mode" class="h-11 w-full rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm">
-          <option value="agent">代理分佣模式（订单给推荐代理）</option>
-          <option value="level">等级分佣模式（按代理自身规则）</option>
-        </select>
-        <Input v-model="form.remark" placeholder="备注（可选）" />
+        <div class="field-row">
+          <label class="field-label" for="apply-contact">联系人</label>
+          <div class="min-w-0 flex-1">
+            <Input id="apply-contact" v-model="form.contact_name" placeholder="请输入联系人姓名" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="apply-phone">联系电话</label>
+          <div class="min-w-0 flex-1">
+            <Input id="apply-phone" v-model="form.contact_phone" placeholder="请输入联系电话" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="apply-tg">TG 号</label>
+          <div class="min-w-0 flex-1">
+            <Input id="apply-tg" v-model="form.tg_account" placeholder="Telegram 账号，如 @your_tg" />
+          </div>
+        </div>
+        <div class="field-row field-row-top">
+          <label class="field-label" for="apply-discount">优惠比例</label>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <div class="relative min-w-0 flex-1">
+                <Input id="apply-discount" v-model="form.discount_percent" placeholder="0–100，如 50" class="pr-9" />
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>
+              </div>
+              <Transition name="discount-chip">
+                <span
+                  v-if="discountPreview"
+                  class="inline-flex h-9 shrink-0 items-center rounded-full border border-[rgba(63,122,92,0.24)] bg-[rgba(63,122,92,0.08)] px-3 text-sm font-medium tracking-wide text-[#3f7a5c]"
+                  data-testid="discount-preview"
+                >{{ discountPreview }}</span>
+              </Transition>
+            </div>
+            <p class="mt-1.5 pl-1 text-xs text-muted">填写您能提供的优惠比例，例如填 50 将显示为「优惠50%」</p>
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="apply-remark">备注</label>
+          <div class="min-w-0 flex-1">
+            <Input id="apply-remark" v-model="form.remark" placeholder="可选" />
+          </div>
+        </div>
         <p v-if="err" class="text-sm text-[#b45a4e]">{{ err }}</p>
         <p v-if="ok" class="text-sm text-[#3f7a5c]">{{ ok }}</p>
         <Button class="w-full" :disabled="loading" @click="submit">{{ loading ? '提交中…' : '提交入驻申请' }}</Button>
@@ -122,6 +144,42 @@ async function submit() {
 </template>
 
 <style scoped>
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.field-row-top {
+  align-items: flex-start;
+}
+.field-label {
+  width: 5.5rem;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #3d5c60;
+  white-space: nowrap;
+}
+.field-row-top .field-label {
+  line-height: 2.75rem;
+}
+@media (max-width: 480px) {
+  .field-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+  .field-label {
+    width: auto;
+    text-align: left;
+    padding-left: 0.25rem;
+  }
+  .field-row-top .field-label {
+    line-height: 1.5;
+  }
+}
 .discount-chip-enter-active,
 .discount-chip-leave-active {
   transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);

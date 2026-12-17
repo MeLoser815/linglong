@@ -66,11 +66,6 @@ const columns = computed<ColumnDef<Row>[]>(() => [
     },
   },
   {
-    accessorKey: 'commission_mode',
-    header: '分佣模式',
-    cell: ({ row }) => (row.original.commission_mode === 'level' ? '等级模式' : '代理模式'),
-  },
-  {
     accessorKey: 'referrer_name',
     header: '推荐代理',
     cell: ({ row }) => row.original.referrer_name || '—',

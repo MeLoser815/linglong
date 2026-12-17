@@ -292,17 +292,37 @@ onMounted(async () => {
     >
       <Card class="w-full max-w-md">
         <div class="section-title mb-3 text-base">手动添加供货商</div>
-        <div class="space-y-3">
-          <Input v-model="form.name" placeholder="供货商名称" />
-          <Input v-model="form.contact_name" placeholder="联系人" />
-          <Input v-model="form.contact_phone" placeholder="联系电话" />
-          <Input v-model="form.tg_account" placeholder="TG 号（可选，如 @your_tg）" />
-          <Input v-model="form.discount_percent" :placeholder="form.discount_percent.trim() && !discountInputError(form.discount_percent) ? '优惠比例：' + formatDiscount(form.discount_percent.trim().replace(/%$/, '')) : '优惠比例（可选，0–100，如 50 显示为「优惠50%」）'" />
-          <select v-model="form.commission_mode" class="h-11 w-full rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm">
-            <option value="agent">代理分佣模式</option>
-            <option value="level">等级分佣模式</option>
-          </select>
-          <Input v-model="form.markup_rate" placeholder="单独加价（可空，空则跟随统一加价）" />
+        <div class="space-y-3.5">
+          <div class="field-row">
+            <label class="field-label" for="create-name">供货商名称</label>
+            <div class="min-w-0 flex-1"><Input id="create-name" v-model="form.name" placeholder="请输入供货商名称" /></div>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="create-contact">联系人</label>
+            <div class="min-w-0 flex-1"><Input id="create-contact" v-model="form.contact_name" placeholder="请输入联系人姓名" /></div>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="create-phone">联系电话</label>
+            <div class="min-w-0 flex-1"><Input id="create-phone" v-model="form.contact_phone" placeholder="请输入联系电话" /></div>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="create-tg">TG 号</label>
+            <div class="min-w-0 flex-1"><Input id="create-tg" v-model="form.tg_account" placeholder="可选，如 @your_tg" /></div>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="create-discount">优惠比例</label>
+            <div class="relative min-w-0 flex-1">
+              <Input id="create-discount" v-model="form.discount_percent" class="pr-20" placeholder="可选，0–100，如 50" />
+              <span
+                v-if="form.discount_percent.trim() && !discountInputError(form.discount_percent)"
+                class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-[#3f7a5c]"
+              >{{ formatDiscount(form.discount_percent.trim().replace(/%$/, '')) }}</span>
+            </div>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="create-markup">单独加价</label>
+            <div class="min-w-0 flex-1"><Input id="create-markup" v-model="form.markup_rate" placeholder="可空，空则跟随统一加价" /></div>
+          </div>
           <div class="flex justify-end gap-2 pt-2">
             <Button variant="outline" size="sm" @click="showForm = false">取消</Button>
             <Button size="sm" :disabled="saving" @click="submitCreate">{{ saving ? '提交中…' : '确定添加' }}</Button>
@@ -332,3 +352,21 @@ onMounted(async () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.field-label {
+  width: 5.5rem;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #3d5c60;
+  white-space: nowrap;
+}
+</style>
