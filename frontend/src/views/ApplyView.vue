@@ -76,10 +76,7 @@ async function submit() {
     </div>
     <Card class="relative z-[1] w-full max-w-lg anim-fade-up" :layer="2">
       <div class="mb-1 text-[11px] tracking-[0.16em] text-muted">玲珑 · 供货商入驻</div>
-      <h1 class="mb-1 text-2xl font-semibold tracking-[0.12em] text-[#1e2d32]">申请成为供货商</h1>
-      <p class="mb-6 text-sm leading-relaxed text-muted">
-        提交后由平台管理员审核。通过后即可入驻；供货商无等级、不参与分佣。默认统一加价 30%，也可由管理员单独调整。
-      </p>
+      <h1 class="mb-6 text-2xl font-semibold tracking-[0.12em] text-[#1e2d32]">申请成为供货商</h1>
 
       <div class="space-y-3.5">
         <div class="field-row">
