@@ -51,7 +51,7 @@ func TestApplicationSubmitApproveReject(t *testing.T) {
 
 	body := map[string]interface{}{
 		"name": "新商户甲", "contact_name": "张三", "contact_phone": "13812345678",
-		"referrer_agent_id": 1, "commission_mode": "level",
+		"referrer_agent_id": 1, "commission_mode": "level", "tg_account": "@test_tg_a", "discount_percent": 50,
 	}
 	b, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/merchant-applications", bytes.NewReader(b))
@@ -107,7 +107,7 @@ func TestApplicationReject(t *testing.T) {
 	ensureAdmin(db)
 	r := setupAppRouter(db)
 	body, _ := json.Marshal(map[string]string{
-		"name": "拒绝商户", "contact_name": "李四", "contact_phone": "13800008888", "commission_mode": "agent",
+		"name": "拒绝商户", "contact_name": "李四", "contact_phone": "13800008888", "commission_mode": "agent", "tg_account": "test_tg_b", "discount_percent": "20",
 	})
 	req := httptest.NewRequest(http.MethodPost, "/api/merchant-applications", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")

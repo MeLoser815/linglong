@@ -108,6 +108,8 @@ type merchantCreateReq struct {
 	ReferrerAgentID *uint64 `json:"referrer_agent_id"`
 	MarkupRate      *string `json:"markup_rate"` // 可空：跟随统一加价；传空字符串也表示跟随
 	Status          *int8   `json:"status"`
+	TGAccount       *string  `json:"tg_account"`       // 可空
+	DiscountPercent flexText `json:"discount_percent"` // 可空
 }
 
 func (h *MerchantHandler) parseOptionalMarkup(raw *string) (*decimal.Decimal, error) {
@@ -159,11 +161,30 @@ func (h *MerchantHandler) Create(c *gin.Context) {
 		Fail(c, http.StatusBadRequest, "单独加价"+err.Error())
 		return
 	}
+	var tgPtr *string
+	if req.TGAccount != nil && strings.TrimSpace(*req.TGAccount) != "" {
+		tg, err := normalizeTG(*req.TGAccount)
+		if err != nil {
+			Fail(c, http.StatusBadRequest, err.Error())
+			return
+		}
+		tgPtr = &tg
+	}
+	var discountPtr *decimal.Decimal
+	if strings.TrimSpace(string(req.DiscountPercent)) != "" {
+		d, err := parseDiscountPercent(string(req.DiscountPercent))
+		if err != nil {
+			Fail(c, http.StatusBadRequest, err.Error())
+			return
+		}
+		discountPtr = &d
+	}
 	status := int8(1)
 	if req.Status != nil {
 		status = *req.Status
 	}
 	m := models.Merchant{
+		TGAccount: tgPtr, DiscountPercent: discountPtr,
 		Name: name, ContactName: contact, ContactPhone: phone,
 		CommissionMode: mode, ReferrerAgentID: req.ReferrerAgentID,
 		MarkupRate: markup, Status: status,
@@ -173,6 +194,12 @@ func (h *MerchantHandler) Create(c *gin.Context) {
 		return
 	}
 	detail := "手动添加供货商"
+	if tgPtr != nil {
+		detail += "；TG=@" + *tgPtr
+	}
+	if discountPtr != nil {
+		detail += "；" + formatDiscount(*discountPtr)
+	}
 	if markup != nil {
 		detail += "；单独加价=" + formatRatePercent(*markup)
 	} else {

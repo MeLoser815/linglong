@@ -9,6 +9,7 @@ import Input from '@/components/ui/Input.vue'
 import DataTable from '@/components/DataTable.vue'
 import api from '@/lib/api'
 import { formatRate } from '@/lib/utils'
+import { discountInputError, formatDiscount, tgInputError } from '@/lib/discount'
 
 type Row = {
   id: number
@@ -20,6 +21,8 @@ type Row = {
   effective_markup: string
   markup_source: string
   product_count: number
+  tg_account?: string | null
+  discount_percent?: string | number | null
   status: number
   created_at: string
 }
@@ -44,6 +47,8 @@ const form = ref({
   contact_phone: '',
   commission_mode: 'agent',
   markup_rate: '',
+  tg_account: '',
+  discount_percent: '',
 })
 const saving = ref(false)
 
@@ -56,6 +61,16 @@ const columns = computed<ColumnDef<Row>[]>(() => [
   { accessorKey: 'name', header: '供货商' },
   { accessorKey: 'contact_name', header: '联系人' },
   { accessorKey: 'contact_phone', header: '电话' },
+  {
+    accessorKey: 'tg_account',
+    header: 'TG 号',
+    cell: ({ row }) => (row.original.tg_account ? '@' + row.original.tg_account : '—'),
+  },
+  {
+    accessorKey: 'discount_percent',
+    header: '优惠比例',
+    cell: ({ row }) => formatDiscount(row.original.discount_percent),
+  },
   {
     accessorKey: 'effective_markup',
     header: '生效加价',
@@ -153,7 +168,7 @@ async function saveGlobal() {
 }
 
 function openCreate() {
-  form.value = { name: '', contact_name: '', contact_phone: '', commission_mode: 'agent', markup_rate: '' }
+  form.value = { name: '', contact_name: '', contact_phone: '', commission_mode: 'agent', markup_rate: '', tg_account: '', discount_percent: '' }
   showForm.value = true
   err.value = ''
   msg.value = ''
@@ -167,6 +182,14 @@ async function submitCreate() {
     err.value = '请填写供货商名称、联系人和电话'
     return
   }
+  if (form.value.tg_account.trim()) {
+    const e = tgInputError(form.value.tg_account)
+    if (e) { err.value = e; return }
+  }
+  if (form.value.discount_percent.trim()) {
+    const e = discountInputError(form.value.discount_percent)
+    if (e) { err.value = e; return }
+  }
   saving.value = true
   err.value = ''
   msg.value = ''
@@ -178,6 +201,8 @@ async function submitCreate() {
       commission_mode: form.value.commission_mode,
     }
     if (form.value.markup_rate.trim()) body.markup_rate = form.value.markup_rate.trim()
+    if (form.value.tg_account.trim()) body.tg_account = form.value.tg_account.trim()
+    if (form.value.discount_percent.trim()) body.discount_percent = form.value.discount_percent.trim().replace(/%$/, '').trim()
     const { data } = await api.post('/merchants', body)
     if (data.code !== 0) throw new Error(data.message || '创建失败')
     msg.value = '已手动添加供货商「' + name + '」（无需审核）'
@@ -271,6 +296,8 @@ onMounted(async () => {
           <Input v-model="form.name" placeholder="供货商名称" />
           <Input v-model="form.contact_name" placeholder="联系人" />
           <Input v-model="form.contact_phone" placeholder="联系电话" />
+          <Input v-model="form.tg_account" placeholder="TG 号（可选，如 @your_tg）" />
+          <Input v-model="form.discount_percent" :placeholder="form.discount_percent.trim() && !discountInputError(form.discount_percent) ? '优惠比例：' + formatDiscount(form.discount_percent.trim().replace(/%$/, '')) : '优惠比例（可选，0–100，如 50 显示为「优惠50%」）'" />
           <select v-model="form.commission_mode" class="h-11 w-full rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm">
             <option value="agent">代理分佣模式</option>
             <option value="level">等级分佣模式</option>

@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import DataTable from '@/components/DataTable.vue'
 import api from '@/lib/api'
+import { formatDiscount } from '@/lib/discount'
 
 type Row = {
   id: number
@@ -18,6 +19,8 @@ type Row = {
   reject_reason?: string
   referrer_name?: string
   remark?: string
+  tg_account?: string | null
+  discount_percent?: string | number | null
   created_at: string
 }
 
@@ -44,6 +47,24 @@ const columns = computed<ColumnDef<Row>[]>(() => [
   { accessorKey: 'name', header: '供货商名称' },
   { accessorKey: 'contact_name', header: '联系人' },
   { accessorKey: 'contact_phone', header: '电话' },
+  {
+    accessorKey: 'tg_account',
+    header: 'TG 号',
+    cell: ({ row }) => (row.original.tg_account ? '@' + row.original.tg_account : '—'),
+  },
+  {
+    accessorKey: 'discount_percent',
+    header: '优惠比例',
+    cell: ({ row }) => {
+      const text = formatDiscount(row.original.discount_percent)
+      if (text === '—') return text
+      return h(
+        'span',
+        { class: 'inline-flex items-center rounded-full border border-[rgba(63,122,92,0.24)] bg-[rgba(63,122,92,0.08)] px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-[#3f7a5c]' },
+        text,
+      )
+    },
+  },
   {
     accessorKey: 'commission_mode',
     header: '分佣模式',

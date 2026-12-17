@@ -23,6 +23,8 @@ type submitApplicationReq struct {
 	ReferrerAgentID *uint64 `json:"referrer_agent_id"`
 	CommissionMode  string  `json:"commission_mode"`
 	Remark          string  `json:"remark"`
+	TGAccount       string   `json:"tg_account"`
+	DiscountPercent flexText `json:"discount_percent"`
 }
 
 var phoneRe = regexp.MustCompile(`^1\d{10}$|^0\d{2,3}-?\d{7,8}$|^\d{5,20}$`)
@@ -57,6 +59,16 @@ func (h *ApplicationHandler) Submit(c *gin.Context) {
 		Fail(c, http.StatusBadRequest, "联系电话格式不正确")
 		return
 	}
+	tg, err := normalizeTG(req.TGAccount)
+	if err != nil {
+		Fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	discount, err := parseDiscountPercent(string(req.DiscountPercent))
+	if err != nil {
+		Fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
 	mode := normalizeMode(req.CommissionMode)
 	if req.ReferrerAgentID != nil {
 		var ag models.Agent
@@ -77,6 +89,8 @@ func (h *ApplicationHandler) Submit(c *gin.Context) {
 		Name:            name,
 		ContactName:     contact,
 		ContactPhone:    phone,
+		TGAccount:       &tg,
+		DiscountPercent: &discount,
 		ReferrerAgentID: req.ReferrerAgentID,
 		CommissionMode:  mode,
 		Status:          "pending",
@@ -141,6 +155,8 @@ func (h *ApplicationHandler) Approve(c *gin.Context) {
 			Name:            app.Name,
 			ContactName:     app.ContactName,
 			ContactPhone:    app.ContactPhone,
+			TGAccount:       app.TGAccount,
+			DiscountPercent: app.DiscountPercent,
 			CommissionMode:  app.CommissionMode,
 			ReferrerAgentID: app.ReferrerAgentID,
 			Status:          1,

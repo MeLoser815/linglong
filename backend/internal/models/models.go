@@ -32,6 +32,8 @@ type Merchant struct {
 	Name             string    `gorm:"size:128" json:"name"`
 	ContactName      string    `gorm:"size:64" json:"contact_name"`
 	ContactPhone     string    `gorm:"size:32" json:"contact_phone"`
+	TGAccount       *string          `gorm:"column:tg_account;size:64" json:"tg_account"`       // 供货商 TG 号（不含 @）
+	DiscountPercent *decimal.Decimal `gorm:"type:decimal(5,2)" json:"discount_percent"` // 供货商自填优惠比例 0~100，展示为「优惠50%」
 	CommissionMode  string           `gorm:"size:16;default:agent" json:"commission_mode"`
 	ReferrerAgentID *uint64          `json:"referrer_agent_id"`
 	MarkupRate      *decimal.Decimal `gorm:"type:decimal(10,6)" json:"markup_rate"` // nil=跟随统一加价
@@ -142,6 +144,8 @@ type MerchantApplication struct {
 	Name             string     `gorm:"size:128" json:"name"`
 	ContactName      string     `gorm:"size:64" json:"contact_name"`
 	ContactPhone     string     `gorm:"size:32" json:"contact_phone"`
+	TGAccount        *string          `gorm:"column:tg_account;size:64" json:"tg_account"`
+	DiscountPercent  *decimal.Decimal `gorm:"type:decimal(5,2)" json:"discount_percent"`
 	ReferrerAgentID  *uint64    `json:"referrer_agent_id"`
 	CommissionMode   string     `gorm:"size:16;default:agent" json:"commission_mode"`
 	Status           string     `gorm:"size:16" json:"status"`
