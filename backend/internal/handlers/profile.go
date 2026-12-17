@@ -15,6 +15,25 @@ type ProfileHandler struct {
 	DB *gorm.DB
 }
 
+func profilePayload(user models.User) gin.H {
+	enabled := user.InviteCode != nil && strings.TrimSpace(*user.InviteCode) != ""
+	payload := gin.H{
+		"id":                  user.ID,
+		"username":            user.Username,
+		"display_name":        user.DisplayName,
+		"role":                user.Role,
+		"status":              user.Status,
+		"invite_code_enabled": enabled,
+		"created_at":          user.CreatedAt,
+	}
+	if enabled {
+		payload["invite_code"] = *user.InviteCode
+	} else {
+		payload["invite_code"] = nil
+	}
+	return payload
+}
+
 func (h *ProfileHandler) Me(c *gin.Context) {
 	uid, _ := c.Get("user_id")
 	var user models.User
@@ -22,14 +41,7 @@ func (h *ProfileHandler) Me(c *gin.Context) {
 		Fail(c, http.StatusUnauthorized, "用户不存在")
 		return
 	}
-	OK(c, gin.H{
-		"id":           user.ID,
-		"username":     user.Username,
-		"display_name": user.DisplayName,
-		"role":         user.Role,
-		"status":       user.Status,
-		"created_at":   user.CreatedAt,
-	})
+	OK(c, profilePayload(user))
 }
 
 type updateProfileReq struct {
@@ -60,14 +72,7 @@ func (h *ProfileHandler) Update(c *gin.Context) {
 	}
 	user.DisplayName = name
 	WriteOpLog(h.DB, c, "profile", "update", user.Username, "显示名: "+old+" → "+name)
-	OK(c, gin.H{
-		"id":           user.ID,
-		"username":     user.Username,
-		"display_name": user.DisplayName,
-		"role":         user.Role,
-		"status":       user.Status,
-		"created_at":   user.CreatedAt,
-	})
+	OK(c, profilePayload(user))
 }
 
 type changePasswordReq struct {
@@ -111,4 +116,68 @@ func (h *ProfileHandler) ChangePassword(c *gin.Context) {
 	}
 	WriteOpLog(h.DB, c, "profile", "change_password", user.Username, "修改登录密码")
 	OK(c, gin.H{"ok": true, "updated_at": time.Now()})
+}
+
+type updateInviteReq struct {
+	Enabled    *bool   `json:"enabled" binding:"required"`
+	InviteCode *string `json:"invite_code"`
+}
+
+func (h *ProfileHandler) UpdateInviteCode(c *gin.Context) {
+	var req updateInviteReq
+	if err := c.ShouldBindJSON(&req); err != nil || req.Enabled == nil {
+		Fail(c, http.StatusBadRequest, "请指定是否开启邀请码")
+		return
+	}
+	uid, _ := c.Get("user_id")
+	var user models.User
+	if err := h.DB.First(&user, uid).Error; err != nil {
+		Fail(c, http.StatusUnauthorized, "用户不存在")
+		return
+	}
+
+	if !*req.Enabled {
+		if err := h.DB.Model(&user).Update("invite_code", nil).Error; err != nil {
+			Fail(c, http.StatusInternalServerError, "关闭邀请码失败")
+			return
+		}
+		user.InviteCode = nil
+		WriteOpLog(h.DB, c, "profile", "invite_disable", user.Username, "关闭邀请码")
+		OK(c, profilePayload(user))
+		return
+	}
+
+	if req.InviteCode == nil {
+		Fail(c, http.StatusBadRequest, "请填写邀请码")
+		return
+	}
+	code := normalizeInviteCode(*req.InviteCode)
+	if !validInviteCode(code) {
+		Fail(c, http.StatusBadRequest, "邀请码需为 4–20 位字母或数字")
+		return
+	}
+
+	var clash int64
+	q := h.DB.Model(&models.User{}).Where("invite_code = ?", code)
+	q = q.Where("id <> ?", user.ID)
+	q.Count(&clash)
+	if clash > 0 {
+		Fail(c, http.StatusBadRequest, "邀请码已被占用，请换一个")
+		return
+	}
+
+	wasEnabled := user.InviteCode != nil && strings.TrimSpace(*user.InviteCode) != ""
+	if err := h.DB.Model(&user).Update("invite_code", code).Error; err != nil {
+		Fail(c, http.StatusInternalServerError, "保存邀请码失败")
+		return
+	}
+	user.InviteCode = &code
+	action := "invite_enable"
+	detail := "开启邀请码"
+	if wasEnabled {
+		action = "invite_change"
+		detail = "更改邀请码"
+	}
+	WriteOpLog(h.DB, c, "profile", action, user.Username, detail)
+	OK(c, profilePayload(user))
 }

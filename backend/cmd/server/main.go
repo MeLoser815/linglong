@@ -85,6 +85,7 @@ func main() {
 			authz.GET("/auth/me", profileH.Me)
 			authz.PUT("/profile", profileH.Update)
 			authz.PUT("/profile/password", profileH.ChangePassword)
+			authz.PUT("/profile/invite-code", profileH.UpdateInviteCode)
 			authz.GET("/dashboard/stats", dashH.Stats)
 			authz.GET("/merchants", crudH.Merchants)
 			authz.GET("/agents", crudH.Agents)

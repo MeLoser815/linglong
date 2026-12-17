@@ -8,6 +8,8 @@ export type UserInfo = {
   display_name: string
   role: string
   status?: number
+  invite_code_enabled?: boolean
+  invite_code?: string | null
   created_at?: string
 }
 

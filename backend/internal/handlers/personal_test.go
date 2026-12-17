@@ -13,6 +13,7 @@ import (
 	"github.com/meloser815/commission-site/internal/handlers"
 	"github.com/meloser815/commission-site/internal/models"
 	"github.com/meloser815/commission-site/internal/testutil"
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 )
 
@@ -33,6 +34,7 @@ func setupPersonalRouter(db *gorm.DB) *gin.Engine {
 	authz.GET("/auth/me", profileH.Me)
 	authz.PUT("/profile", profileH.Update)
 	authz.PUT("/profile/password", profileH.ChangePassword)
+	authz.PUT("/profile/invite-code", profileH.UpdateInviteCode)
 
 	admin := authz.Group("")
 	admin.GET("/agents/manage", agentH.List)
@@ -156,6 +158,18 @@ func TestAgentCreateUpdateAndStatus(t *testing.T) {
 	if a.Level != 1 || a.Path != fmt.Sprintf("/%d", id) || a.Grade != 3 {
 		t.Fatalf("top agent fields %+v", a)
 	}
+	if a.UserID == nil || !a.Rate.Equal(decimal.RequireFromString("0.120000")) {
+		t.Fatalf("expected account+rate %+v", a)
+	}
+	var uacc models.User
+	db.First(&uacc, *a.UserID)
+	if uacc.Username == "" || uacc.Role != "agent" {
+		t.Fatalf("agent account %+v", uacc)
+	}
+	dataRow := resp["data"].(map[string]interface{})
+	if dataRow["username"] == nil || dataRow["username"] == "" {
+		t.Fatalf("list payload missing username: %+v", dataRow)
+	}
 
 	// child
 	req2 := httptest.NewRequest(http.MethodPost, "/api/agents", jsonBody(map[string]interface{}{
@@ -189,6 +203,9 @@ func TestAgentCreateUpdateAndStatus(t *testing.T) {
 	if child.Name != "测试区域改名" || child.Grade != 1 {
 		t.Fatalf("update result %+v", child)
 	}
+	if !child.Rate.Equal(decimal.RequireFromString("0.050000")) {
+		t.Fatalf("rate should sync with grade default, got %s", child.Rate)
+	}
 
 	// disable
 	req4 := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/agents/%d/status", id), jsonBody(map[string]int{"status": 0}))
@@ -209,30 +226,15 @@ func TestAgentMigrateCycleRejectedAndPathUpdate(t *testing.T) {
 	ensureAdminUser(db, "admin123")
 	r := setupPersonalRouter(db)
 
-	// A -> B -> C
-	mk := func(name string, parent *uint64, level int) models.Agent {
-		a := models.Agent{Name: name, ParentID: parent, Level: level, Grade: 1, Status: 1}
-		if err := db.Create(&a).Error; err != nil {
-			t.Fatal(err)
-		}
-		if parent == nil {
-			a.Path = fmt.Sprintf("/%d", a.ID)
-		} else {
-			var p models.Agent
-			db.First(&p, *parent)
-			a.Path = fmt.Sprintf("%s/%d", p.Path, a.ID)
-		}
-		db.Model(&a).Update("path", a.Path)
-		db.First(&a, a.ID)
-		return a
-	}
-	a := mk("A总代", nil, 1)
-	b := mk("B区域", &a.ID, 2)
-	c := mk("C推广", &b.ID, 3)
+	a := mkAgent(t, db, "A总代", nil, 1, "0.120000")
+	b := mkAgent(t, db, "B区域", &a.ID, 2, "0.080000")
+	c := mkAgent(t, db, "C推广", &b.ID, 3, "0.050000")
+	attachAgentUser(t, db, &a, "ta", "AAAA11", "0.120000")
+	attachAgentUser(t, db, &b, "tb", "BBBB22", "0.080000")
+	attachAgentUser(t, db, &c, "tc", "CCCC33", "0.050000")
 
-	// cycle: move A under C
 	req := httptest.NewRequest(http.MethodPost, "/api/agent-migrations/preview", jsonBody(map[string]interface{}{
-		"agent_id": a.ID, "new_parent_id": c.ID,
+		"agent_id": a.ID, "parent_username": "tc", "parent_invite_code": "CCCC33",
 	}))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -242,7 +244,7 @@ func TestAgentMigrateCycleRejectedAndPathUpdate(t *testing.T) {
 	}
 
 	reqX := httptest.NewRequest(http.MethodPost, "/api/agent-migrations", jsonBody(map[string]interface{}{
-		"agent_id": a.ID, "new_parent_id": c.ID,
+		"agent_id": a.ID, "parent_username": "tc", "parent_invite_code": "cccc33",
 	}))
 	reqX.Header.Set("Content-Type", "application/json")
 	wX := httptest.NewRecorder()
@@ -251,10 +253,10 @@ func TestAgentMigrateCycleRejectedAndPathUpdate(t *testing.T) {
 		t.Fatalf("cycle execute should fail")
 	}
 
-	// create another top D, move B under D (C should follow)
-	d := mk("D总代", nil, 1)
+	d := mkAgent(t, db, "D总代", nil, 1, "0.120000")
+	attachAgentUser(t, db, &d, "td", "DDDD44", "0.120000")
 	req2 := httptest.NewRequest(http.MethodPost, "/api/agent-migrations", jsonBody(map[string]interface{}{
-		"agent_id": b.ID, "new_parent_id": d.ID,
+		"agent_id": b.ID, "parent_username": "td", "parent_invite_code": "DDDD44",
 	}))
 	req2.Header.Set("Content-Type", "application/json")
 	w2 := httptest.NewRecorder()
@@ -286,9 +288,8 @@ func TestAgentMigrateCycleRejectedAndPathUpdate(t *testing.T) {
 		t.Fatalf("expected migrate oplog")
 	}
 
-	// migrate C to top
 	req3 := httptest.NewRequest(http.MethodPost, "/api/agent-migrations", jsonBody(map[string]interface{}{
-		"agent_id": c.ID, "new_parent_id": nil,
+		"agent_id": c.ID, "migrate_to_top": true,
 	}))
 	req3.Header.Set("Content-Type", "application/json")
 	w3 := httptest.NewRecorder()

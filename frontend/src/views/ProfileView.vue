@@ -22,6 +22,8 @@ const me = ref({
   display_name: '',
   role: '',
   status: 1,
+  invite_code_enabled: false,
+  invite_code: '' as string | null,
   created_at: '',
 })
 
@@ -41,8 +43,12 @@ async function loadMe() {
       display_name: data.display_name,
       role: data.role,
       status: data.status ?? 1,
+      invite_code_enabled: !!data.invite_code_enabled,
+      invite_code: data.invite_code || null,
       created_at: data.created_at || '',
     }
+    inviteDraft.value = data.invite_code || ''
+    inviteEnabledUI.value = !!data.invite_code_enabled
     displayName.value = data.display_name || ''
   } catch (e: any) {
     profileErr.value = e?.response?.data?.message || e.message || '加载失败'
@@ -114,6 +120,42 @@ async function savePassword() {
   }
 }
 
+
+const inviteDraft = ref('')
+const inviteEnabledUI = ref(false)
+const savingInvite = ref(false)
+const inviteMsg = ref('')
+const inviteErr = ref('')
+
+async function saveInvite(enable: boolean) {
+  inviteMsg.value = ''
+  inviteErr.value = ''
+  if (enable) {
+    const code = inviteDraft.value.trim()
+    if (!code) {
+      inviteErr.value = '请填写邀请码'
+      return
+    }
+  }
+  savingInvite.value = true
+  try {
+    const body: Record<string, unknown> = { enabled: enable }
+    if (enable) body.invite_code = inviteDraft.value.trim()
+    const { data } = await api.put('/profile/invite-code', body)
+    if (data.code !== 0) throw new Error(data.message || '保存失败')
+    me.value.invite_code_enabled = !!data.data.invite_code_enabled
+    me.value.invite_code = data.data.invite_code || null
+    inviteEnabledUI.value = me.value.invite_code_enabled
+    inviteDraft.value = data.data.invite_code || ''
+    inviteMsg.value = enable ? (me.value.invite_code_enabled ? '邀请码已保存' : '已开启') : '已关闭邀请码'
+    await auth.fetchMe()
+  } catch (e: any) {
+    inviteErr.value = e?.response?.data?.message || e.message || '保存失败'
+  } finally {
+    savingInvite.value = false
+  }
+}
+
 onMounted(loadMe)
 </script>
 
@@ -162,6 +204,29 @@ onMounted(loadMe)
           </div>
         </Card>
       </div>
+
+      
+      <Card class="anim-fade-up" style="animation-delay: 0.08s">
+        <div class="section-title mb-4 text-base">我的邀请码</div>
+        <div class="mb-3 text-sm text-muted">默认未开启。开启后可用于被指定为上级；邀请码在已开启账号间唯一，保存时统一为大写字母数字。</div>
+        <div class="mb-3 flex items-center justify-between gap-3 border-b border-[rgba(74,120,124,0.08)] pb-3 text-sm">
+          <span class="text-muted">当前状态</span>
+          <Badge :tone="me.invite_code_enabled ? 'success' : 'default'">{{ me.invite_code_enabled ? '已开启' : '未开启' }}</Badge>
+        </div>
+        <div v-if="me.invite_code_enabled" class="mb-3 flex items-center justify-between gap-3 border-b border-[rgba(74,120,124,0.08)] pb-3 text-sm">
+          <span class="text-muted">邀请码</span>
+          <span class="font-medium tracking-wider">{{ me.invite_code }}</span>
+        </div>
+        <div class="grid max-w-xl gap-3">
+          <Input v-model="inviteDraft" placeholder="4–20 位字母或数字" />
+          <div v-if="inviteErr" class="text-sm text-[#9a4a40]">{{ inviteErr }}</div>
+          <div v-if="inviteMsg" class="text-sm text-[#2f6a4a]">{{ inviteMsg }}</div>
+          <div class="flex flex-wrap gap-2">
+            <Button :disabled="savingInvite" @click="saveInvite(true)">{{ me.invite_code_enabled ? '更改邀请码' : '开启邀请码' }}</Button>
+            <Button v-if="me.invite_code_enabled" variant="outline" :disabled="savingInvite" @click="saveInvite(false)">关闭邀请码</Button>
+          </div>
+        </div>
+      </Card>
 
       <Card class="anim-fade-up" style="animation-delay: 0.1s">
         <div class="section-title mb-4 text-base">修改密码</div>

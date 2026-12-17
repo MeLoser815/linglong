@@ -58,22 +58,22 @@ func fullSeed(db *gorm.DB, client *asynq.Client) error {
 		return err
 	}
 
-	a1 := models.Agent{Name: "华东总代·林远", Level: 1, Grade: 3, Path: "", Status: 1}
+	a1 := models.Agent{Name: "华东总代·林远", Level: 1, Grade: 3, Rate: decimal.RequireFromString("0.120000"), Path: "", Status: 1}
 	if err := db.Create(&a1).Error; err != nil {
 		return err
 	}
 	a1.Path = fmt.Sprintf("/%d", a1.ID)
 	db.Save(&a1)
 
-	a2 := models.Agent{Name: "上海区域·苏晴", ParentID: &a1.ID, Level: 2, Grade: 2, Status: 1}
+	a2 := models.Agent{Name: "上海区域·苏晴", ParentID: &a1.ID, Level: 2, Grade: 2, Rate: decimal.RequireFromString("0.080000"), Status: 1}
 	if err := db.Create(&a2).Error; err != nil {
 		return err
 	}
 	a2.Path = fmt.Sprintf("%s/%d", a1.Path, a2.ID)
 	db.Save(&a2)
 
-	a3 := models.Agent{Name: "浦东推广·韩磊", ParentID: &a2.ID, Level: 3, Grade: 1, Status: 1}
-	a4 := models.Agent{Name: "静安推广·程薇", ParentID: &a2.ID, Level: 3, Grade: 2, Status: 1}
+	a3 := models.Agent{Name: "浦东推广·韩磊", ParentID: &a2.ID, Level: 3, Grade: 1, Rate: decimal.RequireFromString("0.050000"), Status: 1}
+	a4 := models.Agent{Name: "静安推广·程薇", ParentID: &a2.ID, Level: 3, Grade: 2, Rate: decimal.RequireFromString("0.080000"), Status: 1}
 	if err := db.Create(&a3).Error; err != nil {
 		return err
 	}
@@ -85,11 +85,11 @@ func fullSeed(db *gorm.DB, client *asynq.Client) error {
 	db.Save(&a3)
 	db.Save(&a4)
 
-	a5 := models.Agent{Name: "华北总代·白羽", Level: 1, Grade: 3, Status: 1}
+	a5 := models.Agent{Name: "华北总代·白羽", Level: 1, Grade: 3, Rate: decimal.RequireFromString("0.120000"), Status: 1}
 	db.Create(&a5)
 	a5.Path = fmt.Sprintf("/%d", a5.ID)
 	db.Save(&a5)
-	a6 := models.Agent{Name: "北京区域·陆宁", ParentID: &a5.ID, Level: 2, Grade: 2, Status: 1}
+	a6 := models.Agent{Name: "北京区域·陆宁", ParentID: &a5.ID, Level: 2, Grade: 2, Rate: decimal.RequireFromString("0.080000"), Status: 1}
 	db.Create(&a6)
 	a6.Path = fmt.Sprintf("%s/%d", a5.Path, a6.ID)
 	db.Save(&a6)
@@ -297,6 +297,10 @@ func ensureExtras(db *gorm.DB) error {
 	}
 
 
+	if err := ensureAgentAccountsAndRates(db); err != nil {
+		return err
+	}
+
 	var logCount int64
 	db.Model(&models.OperationLog{}).Count(&logCount)
 	if logCount == 0 {
@@ -317,6 +321,53 @@ func ensureExtras(db *gorm.DB) error {
 		log.Println("seed extras: operation logs")
 	}
 
+	return nil
+}
+
+
+func ensureAgentAccountsAndRates(db *gorm.DB) error {
+	var agents []models.Agent
+	if err := db.Order("id asc").Find(&agents).Error; err != nil {
+		return err
+	}
+	for _, a := range agents {
+		// 费率：若仍为 0，按等级默认初始化
+		if a.Rate.IsZero() {
+			rate := decimal.RequireFromString("0.050000")
+			switch a.Grade {
+			case 2:
+				rate = decimal.RequireFromString("0.080000")
+			case 3:
+				rate = decimal.RequireFromString("0.120000")
+			}
+			db.Model(&a).Update("rate", rate)
+			a.Rate = rate
+		}
+		if a.UserID != nil {
+			continue
+		}
+		username := fmt.Sprintf("agent%02d", a.ID)
+		var n int64
+		db.Model(&models.User{}).Where("username = ?", username).Count(&n)
+		if n > 0 {
+			username = fmt.Sprintf("agent%d", a.ID)
+		}
+		hash, err := auth.HashPassword("agent123")
+		if err != nil {
+			return err
+		}
+		u := models.User{
+			Username: username, PasswordHash: hash, DisplayName: a.Name,
+			Role: "agent", Status: 1,
+		}
+		if err := db.Create(&u).Error; err != nil {
+			return err
+		}
+		if err := db.Model(&models.Agent{}).Where("id = ?", a.ID).Update("user_id", u.ID).Error; err != nil {
+			return err
+		}
+		log.Printf("seed extras: agent account %s -> #%d %s", username, a.ID, a.Name)
+	}
 	return nil
 }
 

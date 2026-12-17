@@ -43,8 +43,17 @@
 
 - `000001_init`：初版表
 - `000002_modes_applications`：商户/订单 `commission_mode`、代理 `grade`、规则 `mode`、`merchant_applications`、等级模式默认规则
+- `000003_personal_mgmt`：操作日志、上级迁移历史
+- `000004_invite_rate`：用户邀请码、代理个人费率；种子会为代理补登录账号（agent01…，演示密码 agent123，默认无邀请码）
 
-已有库启动时会自动 Up；不要改已发布的 000001。
+已有库启动时会自动 Up；不要改已发布的旧迁移。
+
+### 个人中心邀请码与上级迁移
+
+- 邀请码挂在登录账号上，默认未开启；个人中心可开启 / 更改 / 关闭。已开启时邀请码唯一，保存为 4–20 位大写字母或数字。
+- 上级迁移指定新上级时，需同时填写上级登录账号与其邀请码；也可选择迁为顶级。
+- 新上级个人费率必须 ≥ 被迁移代理费率（相等允许）。迁为顶级不做费率比较。
+- 代理管理列表展示账号与费率；新建代理会同步创建 agent 角色账号。
 
 ## 主要 API
 
@@ -57,7 +66,8 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | POST | /api/auth/login | `{username,password}` |
-| GET | /api/auth/me | 当前用户 |
+| GET | /api/auth/me | 当前用户（含 invite_code_enabled / invite_code） |
+| PUT | /api/profile/invite-code | 开启/更改/关闭邀请码：{enabled, invite_code?} |
 
 ### 商户入驻申请
 

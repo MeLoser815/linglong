@@ -11,9 +11,11 @@ import api from '@/lib/api'
 type Row = {
   id: number
   name: string
+  username?: string
   level: number
   grade: number
   grade_label: string
+  rate: number | string
   parent_name?: string
   parent_id?: number | null
   status: number
@@ -33,7 +35,7 @@ const err = ref('')
 
 const showForm = ref(false)
 const editing = ref<Row | null>(null)
-const form = ref({ name: '', parent_id: '' as string, grade: '1', status: '1' })
+const form = ref({ name: '', parent_id: '' as string, grade: '1', status: '1', rate: '' })
 const options = ref<Row[]>([])
 const saving = ref(false)
 const confirmRow = ref<Row | null>(null)
@@ -43,6 +45,19 @@ const gradeText = (g: number) => ({ 1: '普通', 2: '银牌', 3: '金牌' } as R
 const columns = computed<ColumnDef<Row>[]>(() => [
   { accessorKey: 'id', header: 'ID' },
   { accessorKey: 'name', header: '代理名称' },
+  {
+    accessorKey: 'username',
+    header: '账号',
+    cell: ({ row }) => row.original.username || '—',
+  },
+  {
+    accessorKey: 'rate',
+    header: '费率',
+    cell: ({ row }) => {
+      const r = Number(row.original.rate)
+      return Number.isFinite(r) ? (r * 100).toFixed(2) + '%' : '—'
+    },
+  },
   {
     accessorKey: 'parent_name',
     header: '上级',
@@ -118,7 +133,7 @@ async function loadOptions() {
 
 function openCreate() {
   editing.value = null
-  form.value = { name: '', parent_id: '', grade: '1', status: '1' }
+  form.value = { name: '', parent_id: '', grade: '1', status: '1', rate: '' }
   showForm.value = true
   msg.value = ''
   err.value = ''
@@ -127,7 +142,7 @@ function openCreate() {
 
 function openEdit(row: Row) {
   editing.value = row
-  form.value = { name: row.name, parent_id: '', grade: String(row.grade || 1), status: String(row.status) }
+  form.value = { name: row.name, parent_id: '', grade: String(row.grade || 1), status: String(row.status), rate: row.rate != null && row.rate !== '' ? String(Number(row.rate) * 100) : '' }
   showForm.value = true
   msg.value = ''
   err.value = ''
@@ -241,6 +256,7 @@ onMounted(load)
             <option value="2">银牌</option>
             <option value="3">金牌</option>
           </select>
+          <Input v-model="form.rate" placeholder="个人费率%（可空，默认按等级）" />
           <select v-model="form.status" class="h-11 w-full rounded-xl border border-[rgba(74,120,124,0.16)] bg-white px-3 text-sm">
             <option value="1">启用</option>
             <option value="0">停用</option>

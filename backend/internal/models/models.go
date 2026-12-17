@@ -18,6 +18,7 @@ type User struct {
 	DisplayName  string    `gorm:"size:64" json:"display_name"`
 	Role         string    `gorm:"size:16" json:"role"`
 	Status       int8      `gorm:"default:1" json:"status"`
+	InviteCode   *string   `gorm:"size:20;uniqueIndex" json:"invite_code,omitempty"` // nil=未开启；开启后存大写字母数字
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
@@ -36,18 +37,19 @@ type Merchant struct {
 }
 
 type Agent struct {
-	ID        uint64    `gorm:"primaryKey" json:"id"`
-	UserID    *uint64   `json:"user_id"`
-	ParentID  *uint64   `json:"parent_id"`
-	Name      string    `gorm:"size:128" json:"name"`
-	Level     int       `gorm:"default:1" json:"level"`  // 树深度（展示用）
-	Grade     int       `gorm:"default:1" json:"grade"`  // 等级模式：1普通 2银牌 3金牌
-	Path      string    `gorm:"size:512" json:"path"`
-	Status    int8      `gorm:"default:1" json:"status"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Parent    *Agent    `gorm:"-" json:"parent,omitempty"`
-	Children  []Agent   `gorm:"-" json:"children,omitempty"`
+	ID        uint64          `gorm:"primaryKey" json:"id"`
+	UserID    *uint64         `json:"user_id"`
+	ParentID  *uint64         `json:"parent_id"`
+	Name      string          `gorm:"size:128" json:"name"`
+	Level     int             `gorm:"default:1" json:"level"`  // 树深度（展示用）
+	Grade     int             `gorm:"default:1" json:"grade"`  // 等级模式：1普通 2银牌 3金牌
+	Rate      decimal.Decimal `gorm:"type:decimal(10,6)" json:"rate"` // 个人费率 0~1；迁移时上级须 >= 自己
+	Path      string          `gorm:"size:512" json:"path"`
+	Status    int8            `gorm:"default:1" json:"status"`
+	CreatedAt time.Time       `json:"created_at"`
+	UpdatedAt time.Time       `json:"updated_at"`
+	Parent    *Agent          `gorm:"-" json:"parent,omitempty"`
+	Children  []Agent         `gorm:"-" json:"children,omitempty"`
 }
 
 type CommissionRule struct {
