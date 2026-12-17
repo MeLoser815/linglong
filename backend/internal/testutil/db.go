@@ -33,7 +33,7 @@ func resetSchema(t *testing.T, db *gorm.DB) {
 	t.Helper()
 	tables := []string{
 		"agent_migrations", "operation_logs", "merchant_applications", "products", "system_settings", "commission_ledgers", "balance_logs", "agent_balances",
-		"settlements", "orders", "commission_rules", "agents", "merchants", "users",
+		"user_menu_permissions", "settlements", "orders", "commission_rules", "agents", "merchants", "users",
 	}
 	_ = db.Exec("SET FOREIGN_KEY_CHECKS=0").Error
 	for _, tb := range tables {
@@ -43,7 +43,7 @@ func resetSchema(t *testing.T, db *gorm.DB) {
 	if err := db.AutoMigrate(
 		&models.User{}, &models.Merchant{}, &models.Agent{}, &models.CommissionRule{},
 		&models.Order{}, &models.CommissionLedger{}, &models.BalanceLog{}, &models.AgentBalance{},
-		&models.Settlement{}, &models.MerchantApplication{}, &models.SystemSetting{}, &models.Product{}, &models.OperationLog{}, &models.AgentMigration{},
+		&models.Settlement{}, &models.MerchantApplication{}, &models.SystemSetting{}, &models.Product{}, &models.OperationLog{}, &models.AgentMigration{}, &models.UserMenuPermission{},
 	); err != nil {
 		t.Fatalf("automigrate: %v", err)
 	}

@@ -22,7 +22,10 @@ export async function load<T = any>(key: string, url: string, params?: Record<st
   return p
 }
 
-export function prefetchLists() {
+export function prefetchLists(user?: { role?: string; menus?: string[] } | null) {
+  const admin = user?.role === 'admin'
+  const menus = Array.isArray(user?.menus) ? user!.menus! : ['profile']
+  const allowed = (key: string) => admin || menus.includes(key)
   const jobs: Array<[string, string, Record<string, unknown>?]> = [
     ['dashboard', '/dashboard/stats'],
     ['merchants', '/merchants', { page: 1, page_size: 50 }],
@@ -33,6 +36,7 @@ export function prefetchLists() {
     ['rules', '/rules'],
   ]
   for (const [key, url, params] of jobs) {
+    if (!allowed(key)) continue
     void load(key, url, params).catch(() => {})
   }
 }

@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import { useAuthStore } from '@/stores/auth'
 import { load, prefetchLists } from '@/lib/cache'
+import { canSeeMenu, homePathFor, menuKeyForPath } from '@/lib/menus'
 
 const auth = useAuthStore()
 const pagodaRef = ref<SVGSVGElement | null>(null)
@@ -58,12 +59,15 @@ async function onSubmit() {
   loading.value = true
   try {
     await auth.login(username.value, password.value)
-    prefetchLists()
+    prefetchLists(auth.user)
     await Promise.race([
       load('dashboard', '/dashboard/stats').catch(() => {}),
       new Promise((r) => setTimeout(r, 800)),
     ])
-    router.replace((route.query.redirect as string) || '/')
+    const home = homePathFor(auth.user)
+    const redirect = route.query.redirect as string | undefined
+    const key = redirect ? menuKeyForPath(redirect.split('?')[0]) : undefined
+    router.replace(redirect && key && canSeeMenu(auth.user, key) ? redirect : home)
   } catch (e: any) {
     error.value = e?.response?.data?.message || e?.message || '登录失败'
   } finally {

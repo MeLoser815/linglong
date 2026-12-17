@@ -16,7 +16,9 @@ import {
   ArrowRightLeft,
   ChevronDown,
   ClipboardCheck,
+  ShieldCheck,
 } from '@lucide/vue'
+import { canSeeMenu } from '@/lib/menus'
 import { useAuthStore } from '@/stores/auth'
 import { cn } from '@/lib/utils'
 import gsap from 'gsap'
@@ -36,6 +38,7 @@ const prefetch = [
   () => import('@/views/AgentManageView.vue'),
   () => import('@/views/OperationLogsView.vue'),
   () => import('@/views/AgentMigrateView.vue'),
+  () => import('@/views/PermissionsView.vue'),
   () => import('@/components/charts/TrendChart.vue'),
   () => import('@/components/charts/ShareChart.vue'),
 ]
@@ -50,25 +53,40 @@ const indicatorReady = ref(false)
 const personalPaths = ['/profile', '/agent-manage', '/operation-logs', '/agent-migrate']
 const personalOpen = ref(personalPaths.includes(route.path))
 
-const nav = [
-  { to: '/', label: '数据总览', icon: LayoutDashboard },
-  { to: '/merchants', label: '供货商管理', icon: Store },
-  { to: '/applications', label: '入驻审核', icon: ClipboardCheck },
-  { to: '/agents', label: '代理关系', icon: GitBranch },
-  { to: '/orders', label: '订单', icon: ShoppingBag },
-  { to: '/commissions', label: '佣金流水', icon: Wallet },
-  { to: '/settlements', label: '结算单', icon: Receipt },
-  { to: '/rules', label: '分佣规则', icon: Settings2 },
+const allNav = [
+  { to: '/', key: 'dashboard', label: '数据总览', icon: LayoutDashboard },
+  { to: '/merchants', key: 'merchants', label: '供货商管理', icon: Store },
+  { to: '/applications', key: 'applications', label: '入驻审核', icon: ClipboardCheck },
+  { to: '/agents', key: 'agents', label: '代理关系', icon: GitBranch },
+  { to: '/orders', key: 'orders', label: '订单', icon: ShoppingBag },
+  { to: '/commissions', key: 'commissions', label: '佣金流水', icon: Wallet },
+  { to: '/settlements', key: 'settlements', label: '结算单', icon: Receipt },
+  { to: '/rules', key: 'rules', label: '分佣规则', icon: Settings2 },
+  { to: '/permissions', key: 'permissions', label: '权限分配', icon: ShieldCheck },
 ]
 
-const personalChildren = [
-  { to: '/profile', label: '个人中心', icon: UserRound },
-  { to: '/agent-manage', label: '代理管理', icon: Users },
-  { to: '/operation-logs', label: '操作日志', icon: ScrollText },
-  { to: '/agent-migrate', label: '上级迁移', icon: ArrowRightLeft },
+const allPersonalChildren = [
+  { to: '/profile', key: 'profile', label: '个人中心', icon: UserRound },
+  { to: '/agent-manage', key: 'agent-manage', label: '代理管理', icon: Users },
+  { to: '/operation-logs', key: 'operation-logs', label: '操作日志', icon: ScrollText },
+  { to: '/agent-migrate', key: 'agent-migrate', label: '上级迁移', icon: ArrowRightLeft },
 ]
+
+// 只显示管理员分配给当前账号的菜单（管理员显示全部）
+const nav = computed(() => allNav.filter((item) => canSeeMenu(auth.user, item.key)))
+const personalChildren = computed(() => allPersonalChildren.filter((item) => canSeeMenu(auth.user, item.key)))
 
 const personalActive = computed(() => personalPaths.includes(route.path))
+
+watch(
+  () => auth.user?.menus?.join(','),
+  () => nextTick(() => moveIndicator()),
+)
+
+function isNavActive(to: string) {
+  if (to === '/merchants') return route.path === to || /^\/merchants\/[^/]+\/products/.test(route.path)
+  return route.path === to
+}
 
 function logout() {
   auth.logout()
@@ -128,7 +146,7 @@ onMounted(() => {
   prefetch.forEach((load) => {
     void load()
   })
-  prefetchLists()
+  prefetchLists(auth.user)
 })
 watch(
   () => route.path,
@@ -192,24 +210,24 @@ function onResize() {
           v-for="item in nav"
           :key="item.to"
           :to="item.to"
-          :data-active="route.path === item.to"
+          :data-active="isNavActive(item.to)"
           :class="cn(
             'group relative z-[1] flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] tracking-[0.08em] text-muted',
             'transition-[transform,color] duration-200 ease-out',
             'hover:translate-x-0.5 hover:text-foreground',
-            route.path === item.to && 'text-foreground font-medium',
+            isNavActive(item.to) && 'text-foreground font-medium',
           )"
         >
           <component
             :is="item.icon"
             class="h-4.5 w-4.5 transition-transform duration-300 group-hover:scale-110"
-            :class="route.path === item.to ? 'text-primary' : ''"
+            :class="isNavActive(item.to) ? 'text-primary' : ''"
             :stroke-width="1.6"
           />
           <span>{{ item.label }}</span>
         </RouterLink>
 
-        <div class="relative z-[1] mt-0.5">
+        <div v-if="personalChildren.length" class="relative z-[1] mt-0.5">
           <button
             type="button"
             :class="cn(
@@ -242,18 +260,18 @@ function onResize() {
                   v-for="item in personalChildren"
                   :key="item.to"
                   :to="item.to"
-                  :data-active="route.path === item.to"
+                  :data-active="isNavActive(item.to)"
                   :class="cn(
                     'group relative z-[1] flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] tracking-[0.08em] text-muted',
                     'transition-[transform,color] duration-200 ease-out',
                     'hover:translate-x-0.5 hover:text-foreground',
-                    route.path === item.to && 'text-foreground font-medium',
+                    isNavActive(item.to) && 'text-foreground font-medium',
                   )"
                 >
                   <component
                     :is="item.icon"
                     class="h-4 w-4 transition-transform duration-300 group-hover:scale-110"
-                    :class="route.path === item.to ? 'text-primary' : ''"
+                    :class="isNavActive(item.to) ? 'text-primary' : ''"
                     :stroke-width="1.6"
                   />
                   <span>{{ item.label }}</span>
@@ -288,6 +306,14 @@ function onResize() {
         </div>
       </header>
       <div class="relative flex-1 px-8 py-7">
+        <div
+          v-if="route.query.denied === '1'"
+          class="anim-fade-up mb-4 flex items-center gap-2 rounded-xl border border-[rgba(184,160,106,0.32)] bg-[rgba(184,160,106,0.09)] px-4 py-2.5 text-sm text-[#8a7340]"
+          data-testid="denied-notice"
+        >
+          <ShieldCheck class="h-4 w-4" :stroke-width="1.6" />
+          <span>没有权限：您的账号未被分配访问该页面的菜单，已为您跳转到可用页面。</span>
+        </div>
         <RouterView v-slot="{ Component }">
           <component :is="Component" :key="route.fullPath" class="page-enter-active relative z-[1]" />
         </RouterView>

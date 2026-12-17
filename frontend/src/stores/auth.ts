@@ -11,6 +11,7 @@ export type UserInfo = {
   invite_code_enabled?: boolean
   invite_code?: string | null
   created_at?: string
+  menus?: string[]
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -22,6 +23,10 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => !!token.value)
 
   function persistUser(u: UserInfo) {
+    // 响应里没有 menus 时保留已有的菜单，避免侧栏被清空
+    if (!Array.isArray(u.menus) && user.value && Array.isArray(user.value.menus) && user.value.id === u.id) {
+      u = { ...u, menus: user.value.menus }
+    }
     user.value = u
     localStorage.setItem('user', JSON.stringify(u))
   }

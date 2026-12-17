@@ -41,6 +41,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 	WriteOpLogUser(h.DB, c, user, "auth", "login", user.Username, "登录成功")
+	menus, err := UserMenus(h.DB, user)
+	if err != nil {
+		menus = []string{}
+	}
 	OK(c, gin.H{
 		"token": token,
 		"user": gin.H{
@@ -48,6 +52,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 			"username":     user.Username,
 			"display_name": user.DisplayName,
 			"role":         user.Role,
+			"menus":        menus,
 		},
 	})
 }

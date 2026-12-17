@@ -22,6 +22,7 @@ type User struct {
 	Role         string    `gorm:"size:16" json:"role"`
 	Status       int8      `gorm:"default:1" json:"status"`
 	InviteCode   *string   `gorm:"size:20;uniqueIndex" json:"invite_code,omitempty"` // nil=未开启；开启后存大写字母数字
+	MenuPermissionsCustomized bool `gorm:"default:false" json:"-"` // 菜单权限是否被管理员分配过
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
@@ -210,4 +211,11 @@ type AgentMigration struct {
 	OperatorName        string    `gorm:"size:64" json:"operator_name"`
 	AffectedDescendants int       `json:"affected_descendants"`
 	CreatedAt           time.Time `json:"created_at"`
+}
+
+// UserMenuPermission 账号可见菜单
+type UserMenuPermission struct {
+	UserID    uint64    `gorm:"primaryKey" json:"user_id"`
+	MenuKey   string    `gorm:"primaryKey;size:32" json:"menu_key"`
+	CreatedAt time.Time `json:"created_at"`
 }

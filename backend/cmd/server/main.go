@@ -72,6 +72,8 @@ func main() {
 	agentManageH := &handlers.AgentManageHandler{DB: db}
 	agentMigrateH := &handlers.AgentMigrateHandler{DB: db}
 	oplogH := &handlers.OperationLogHandler{DB: db}
+	permH := &handlers.PermissionHandler{DB: db}
+	menu := func(keys ...string) gin.HandlerFunc { return handlers.RequireMenu(db, keys...) }
 
 	api := r.Group("/api")
 	{
@@ -86,37 +88,44 @@ func main() {
 		authz.Use(middleware.JWT(cfg.JWT.Secret))
 		{
 			authz.GET("/auth/me", profileH.Me)
-			authz.PUT("/profile", profileH.Update)
-			authz.PUT("/profile/password", profileH.ChangePassword)
-			authz.PUT("/profile/invite-code", profileH.UpdateInviteCode)
-			authz.GET("/dashboard/stats", dashH.Stats)
-			authz.GET("/merchants", merchantH.List)
-			authz.GET("/merchants/:id", merchantH.Detail)
-			authz.GET("/settings", settingsH.Get)
-			authz.GET("/agents", crudH.Agents)
-			authz.GET("/commissions", crudH.Commissions)
-			authz.GET("/settlements", crudH.Settlements)
+			// 以下接口按菜单权限校验（管理员不受限）；/auth/me 用于获取自身菜单，始终可用
+			authz.PUT("/profile", menu("profile"), profileH.Update)
+			authz.PUT("/profile/password", menu("profile"), profileH.ChangePassword)
+			authz.PUT("/profile/invite-code", menu("profile"), profileH.UpdateInviteCode)
+			authz.GET("/dashboard/stats", menu("dashboard"), dashH.Stats)
+			authz.GET("/merchants", menu("merchants"), merchantH.List)
+			authz.GET("/merchants/:id", menu("merchants"), merchantH.Detail)
+			authz.GET("/settings", menu("merchants", "agent-manage"), settingsH.Get)
+			authz.GET("/agents", menu("agents"), crudH.Agents)
+			authz.GET("/commissions", menu("commissions"), crudH.Commissions)
+			authz.GET("/settlements", menu("settlements"), crudH.Settlements)
 
 			// 规则（读）
-			authz.GET("/rules", ruleH.List)
-			authz.GET("/commission-modes", ruleH.Modes)
+			authz.GET("/rules", menu("rules"), ruleH.List)
+			authz.GET("/commission-modes", menu("rules"), ruleH.Modes)
 
-			// 订单列表/详情（登录可读）
-			authz.GET("/orders", orderH.List)
-			authz.GET("/orders/:id", orderH.Detail)
+			// 订单列表/详情
+			authz.GET("/orders", menu("orders"), orderH.List)
+			authz.GET("/orders/:id", menu("orders"), orderH.Detail)
+
+			// 原本仅管理员可读的页面接口：管理员可用，或被分配了对应菜单的账号可用
+			authz.GET("/merchant-applications", menu("applications"), appH.List)
+			authz.GET("/merchant-applications/:id", menu("applications"), appH.Detail)
+			authz.GET("/merchants/:id/products", menu("merchants"), productH.List)
+			authz.GET("/agents/manage", menu("agent-manage"), agentManageH.List)
+			authz.GET("/agents/options", menu("agent-manage", "agent-migrate"), agentManageH.Options)
+			authz.GET("/agent-migrations", menu("agent-migrate"), agentMigrateH.History)
+			authz.GET("/operation-logs", menu("operation-logs"), oplogH.List)
 
 			admin := authz.Group("")
 			admin.Use(middleware.AdminOnly())
 			{
-				admin.GET("/merchant-applications", appH.List)
-				admin.GET("/merchant-applications/:id", appH.Detail)
 				admin.POST("/merchant-applications/:id/approve", appH.Approve)
 				admin.POST("/merchant-applications/:id/reject", appH.Reject)
 
 				admin.POST("/merchants", merchantH.Create)
 				admin.PUT("/merchants/:id", merchantH.Update)
 				admin.POST("/merchants/:id/markup", merchantH.SetMarkup)
-				admin.GET("/merchants/:id/products", productH.List)
 				admin.POST("/merchants/:id/products", productH.Create)
 				admin.PUT("/merchants/:id/products/:productId", productH.Update)
 				admin.DELETE("/merchants/:id/products/:productId", productH.Delete)
@@ -130,8 +139,6 @@ func main() {
 				admin.PUT("/rules/:id", ruleH.Update)
 
 				// 代理管理
-				admin.GET("/agents/manage", agentManageH.List)
-				admin.GET("/agents/options", agentManageH.Options)
 				admin.POST("/agents", agentManageH.Create)
 				admin.PUT("/agents/:id", agentManageH.Update)
 				admin.POST("/agents/:id/status", agentManageH.SetStatus)
@@ -139,10 +146,11 @@ func main() {
 				// 上级迁移
 				admin.POST("/agent-migrations/preview", agentMigrateH.Preview)
 				admin.POST("/agent-migrations", agentMigrateH.Execute)
-				admin.GET("/agent-migrations", agentMigrateH.History)
 
-				// 操作日志
-				admin.GET("/operation-logs", oplogH.List)
+				// 权限分配（仅管理员）
+				admin.GET("/permissions/menus", permH.Menus)
+				admin.GET("/permissions/accounts", permH.Accounts)
+				admin.PUT("/permissions/accounts/:id", permH.Save)
 			}
 		}
 	}

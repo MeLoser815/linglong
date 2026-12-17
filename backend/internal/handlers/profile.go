@@ -34,6 +34,16 @@ func profilePayload(user models.User) gin.H {
 	return payload
 }
 
+func (h *ProfileHandler) payloadWithMenus(user models.User) gin.H {
+	payload := profilePayload(user)
+	menus, err := UserMenus(h.DB, user)
+	if err != nil {
+		menus = []string{}
+	}
+	payload["menus"] = menus
+	return payload
+}
+
 func (h *ProfileHandler) Me(c *gin.Context) {
 	uid, _ := c.Get("user_id")
 	var user models.User
@@ -41,7 +51,7 @@ func (h *ProfileHandler) Me(c *gin.Context) {
 		Fail(c, http.StatusUnauthorized, "用户不存在")
 		return
 	}
-	OK(c, profilePayload(user))
+	OK(c, h.payloadWithMenus(user))
 }
 
 type updateProfileReq struct {
@@ -72,7 +82,7 @@ func (h *ProfileHandler) Update(c *gin.Context) {
 	}
 	user.DisplayName = name
 	WriteOpLog(h.DB, c, "profile", "update", user.Username, "显示名: "+old+" → "+name)
-	OK(c, profilePayload(user))
+	OK(c, h.payloadWithMenus(user))
 }
 
 type changePasswordReq struct {
@@ -143,7 +153,7 @@ func (h *ProfileHandler) UpdateInviteCode(c *gin.Context) {
 		}
 		user.InviteCode = nil
 		WriteOpLog(h.DB, c, "profile", "invite_disable", user.Username, "关闭邀请码")
-		OK(c, profilePayload(user))
+		OK(c, h.payloadWithMenus(user))
 		return
 	}
 
@@ -179,5 +189,5 @@ func (h *ProfileHandler) UpdateInviteCode(c *gin.Context) {
 		detail = "更改邀请码"
 	}
 	WriteOpLog(h.DB, c, "profile", action, user.Username, detail)
-	OK(c, profilePayload(user))
+	OK(c, h.payloadWithMenus(user))
 }
